@@ -73,6 +73,18 @@ def icon_widget(icon, size=18):
     return label(icon or "", "glyph")
 
 
+def pill_icon(icon):
+    """The mode pill's icon: a Nerd Font glyph, or a tool's own picture (a
+    Gio.Icon or an image path, drawn as a vector at the glyph's size) when no
+    glyph says it, such as Kīrti's conch."""
+    if isinstance(icon, Gio.Icon) or (isinstance(icon, str) and icon.startswith("/") and os.path.exists(icon)):
+        img = Gtk.Image.new_from_gicon(icon if isinstance(icon, Gio.Icon) else Gio.FileIcon.new(Gio.File.new_for_path(icon)))
+        img.set_pixel_size(17)
+        img.add_css_class("glyph-img")
+        return img
+    return label(icon or "", "glyph")
+
+
 def warm_icons(icons, sizes=(28,)):
     """Loads Gio.Icons into GTK's icon cache at the pixel sizes a panel
     shows them (icon_widget(icon, 18) is 28 px), drawing each once off
@@ -484,7 +496,7 @@ class Panel(Gtk.ApplicationWindow):
         pill = Gtk.Box(spacing=7)
         pill.add_css_class("mode")
         pill.add_css_class(f"c-{self.plugin.color}")
-        pill.append(label(self.plugin.icon, "glyph"))
+        pill.append(pill_icon(self.plugin.icon))
         pill.append(label(self.plugin.title, "mode-title"))
         self.mode_pill = pill
         bar.append(pill)
@@ -511,7 +523,7 @@ class Panel(Gtk.ApplicationWindow):
         if pill is None:
             return
         g, t = pill.get_first_child(), pill.get_last_child()
-        if icon is not None and g is not None and g.get_label() != icon:
+        if icon is not None and isinstance(g, Gtk.Label) and g.get_label() != icon:
             g.set_label(icon)
         if title is not None and t is not None and t.get_label() != title:
             t.set_label(title)
@@ -523,7 +535,7 @@ class Panel(Gtk.ApplicationWindow):
         pill = Gtk.Box(spacing=7)
         pill.add_css_class("mode")
         pill.add_css_class(f"c-{self.plugin.color}")
-        pill.append(label(self.plugin.icon, "glyph"))
+        pill.append(pill_icon(self.plugin.icon))
         pill.append(label(self.plugin.title, "mode-title"))
         self.mode_pill = pill
         bar.append(pill)

@@ -61,7 +61,7 @@ class Plugin:
     # identity (plugin.toml gives defaults; a class attribute wins)
     name = ""
     title = ""
-    icon = ""                   # Nerd Font glyph for the mode pill
+    icon = ""                   # the mode pill: a Nerd Font glyph, or a Gio.Icon / image path (a tool's own picture)
     color = "mauve"
 
     layout = "list"             # list | grid | card
