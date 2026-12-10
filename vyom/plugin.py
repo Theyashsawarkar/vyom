@@ -229,11 +229,14 @@ class Plugin:
         if m is not None:
             m.set_mode(mode)
 
-    def confirm(self, question, action):
-        """Ask before something that can't be undone: y runs action(), any
-        other key keeps things as they are. Works in every tool."""
+    def confirm(self, question, action, detail="", yes="", danger=False):
+        """Ask before something that matters, in a dialog in the middle of the
+        panel: its button (named `yes`, e.g. "Post now"; red when `danger`),
+        y or Enter run action(); Cancel, Esc or any other key keep things as
+        they are. The question's first sentence is the title, the rest (or
+        `detail`) the line under it. Works in every tool."""
         if self.panel:
-            self.panel.vim.confirm(question, action)
+            self.panel.vim.confirm(question, action, detail=detail, yes=yes, danger=danger)
 
     # ---- card
     def build_card(self):

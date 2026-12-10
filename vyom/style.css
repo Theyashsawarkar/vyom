@@ -260,3 +260,36 @@ text.query.locked, entry.locked, text.locked { caret-color: transparent; }
 .vk-cursor { box-shadow: 0 0 0 2px alpha(@accent, 0.9), 0 0 12px alpha(@accent, 0.18); border-radius: 18px; }
 scale.vk-cursor { border-radius: 999px; }
 .hint-clip, .hint-clip > viewport { background: none; }
+
+/* The confirm dialog (modal.Modal.confirm): a card in the middle of the panel over a dimmed page.
+   It comes in slowly (the family's slow-in slow-out at 1 s) and leaves faster. */
+.vk-scrim { background: alpha(black, 0.55); border-radius: 28px; opacity: 0;
+  transition: opacity 320ms cubic-bezier(.65,0,.35,1); }
+.vk-scrim.open { opacity: 1; transition: opacity 1s cubic-bezier(.65,0,.35,1); }
+.vk-confirm { min-width: 400px; padding: 26px 28px 22px; border-radius: 30px;
+  background: alpha(#2a2b30, 0.97); border: 1px solid alpha(white, 0.13);
+  box-shadow: inset 0 1px 0 alpha(white, 0.14), 0 30px 80px alpha(black, 0.55), 0 8px 24px alpha(black, 0.35);
+  transform: translateY(14px) scale(0.965); transition: transform 320ms cubic-bezier(.65,0,.35,1); }
+.vk-scrim.open .vk-confirm { transform: none; transition: transform 1s cubic-bezier(.65,0,.35,1); }
+.vk-confirm-mark { min-width: 42px; min-height: 42px; border-radius: 999px; margin-bottom: 16px;
+  background: alpha(@accent, 0.10); box-shadow: inset 0 0 0 1px alpha(white, 0.10); }
+.vk-confirm-glyph { font-size: 19px; font-weight: 800; color: @accent; min-width: 42px; }
+.vk-confirm.danger .vk-confirm-mark { background: alpha(@red, 0.16); box-shadow: inset 0 0 0 1px alpha(@red, 0.28); }
+.vk-confirm.danger .vk-confirm-glyph { color: @red; }
+.vk-confirm-title { font-size: 18px; font-weight: 700; color: @text; }
+.vk-confirm-detail { font-size: 13.5px; color: @subtext0; margin-top: 8px; }
+.vk-confirm-row { margin-top: 24px; }
+.vk-confirm-row button { min-height: 40px; padding: 0 18px; border-radius: 999px; border: none; box-shadow: none;
+  transition: background-color 200ms cubic-bezier(.65,0,.35,1); }
+.vk-confirm-no { background: alpha(white, 0.07); box-shadow: inset 0 0 0 1px alpha(white, 0.10); }
+.vk-confirm-no:hover { background: alpha(white, 0.12); }
+.vk-confirm-no .vk-confirm-btext { color: @subtext1; font-weight: 600; }
+.vk-confirm-yes { background: @accent; }
+.vk-confirm-yes:hover { background: white; }
+.vk-confirm-yes .vk-confirm-btext { color: @crust; font-weight: 700; }
+.vk-confirm.danger .vk-confirm-yes { background: @red; }
+.vk-confirm.danger .vk-confirm-yes:hover { background: shade(@red, 1.06); }
+.vk-confirm-btext { font-size: 13.5px; }
+.vk-confirm-key { font-family: "JetBrainsMono Nerd Font"; font-size: 11px; font-weight: 700; opacity: 0.5; }
+.vk-confirm-yes .vk-confirm-key { color: @crust; }
+.vk-confirm-no .vk-confirm-key { color: @subtext1; }

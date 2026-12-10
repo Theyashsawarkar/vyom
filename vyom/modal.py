@@ -9,7 +9,7 @@ GTK in it, so the Python tools outside Vyom share it.
 """
 import logging
 
-from gi.repository import GLib, Gtk, Pango
+from gi.repository import Gdk, GLib, Gtk, Pango
 
 from . import keys as K
 
@@ -37,7 +37,8 @@ from . import keys as K
 # keybind: Vyom/every card:normal | h / l | Move the focused slider down / up (else move left / right between controls)
 # keybind: Vyom/every card:normal | 0 / $ | Set the focused slider to its minimum / maximum
 # keybind: Vyom/every card:normal | Enter | Toggle or open the focused control
-# keybind: Vyom/confirm | y | Confirm (any other key cancels)
+# keybind: Vyom/confirm | y / Enter | Confirm the action in the dialog
+# keybind: Vyom/confirm | n / Esc | Cancel the dialog (any other key cancels too)
 # keybind: Vyom/palette | Ctrl+j / Ctrl+k | Move down / up the palette (Up / Down too)
 # keybind: Vyom/palette | Enter | Run the highlighted action
 
@@ -74,6 +75,15 @@ class Modal:
         self.which.set_valign(Gtk.Align.END)
         self.which.set_margin_bottom(52)
         self.which.set_visible(False)
+        # The confirm dialog: a card in the middle of the panel over a dimmed page (ask(), answer()).
+        self.dialog = Gtk.Box(hexpand=True, vexpand=True)
+        self.dialog.add_css_class("vk-scrim")
+        self.dialog.set_visible(False)
+        tap = Gtk.GestureClick()
+        tap.connect("released", lambda g, *_a: g.get_widget().pick(*_a[1:3], Gtk.PickFlags.DEFAULT) is g.get_widget()
+                    and self.answer(False))
+        self.dialog.add_controller(tap)
+        self.dialog_hide = None
         self.pill = lbl("", "vk-mode")
         self.typed = lbl("", "vk-pending")
         self.deferred = []          # moves typed before the first results (run when they arrive)
@@ -92,6 +102,8 @@ class Modal:
         self.machine.reset()
         self.deferred = []
         self.over, self.confirm_q, self.custom = None, None, None
+        self.dialog.remove_css_class("open")
+        self.dialog.set_visible(False)
         self.set_mode(self.start_mode(), focus=False)
         self.draw()
 
@@ -259,19 +271,14 @@ class Modal:
                 self.machine.reset()
                 if self.over in ("confirm", "help", "palette"):
                     self.over, self.confirm_q = None, None
+                    self.close_dialog()
                 self.show_typed()
                 self.draw()
             row = self.p.selected_row() if self.plugin.layout != "card" else None
             if self.plugin.key(name, row, mods):
                 return True
         if self.over == "confirm":
-            _q, action = self.confirm_q
-            self.over, self.confirm_q = None, None
-            self.draw()
-            if tok == "y":
-                action()
-            else:
-                self.p.set_status("Kept", clear_after=3)
+            self.answer(tok in ("y", "Y", "<CR>"))
             return True
         if self.over == "help":
             if tok in ("j", "k", "<C-d>", "<C-u>", "<Down>", "<Up>"):
@@ -578,9 +585,82 @@ class Modal:
             f.activate()
 
     # ------------------------------------------------------------- overlays
-    def confirm(self, question, action):
+    def confirm(self, question, action, detail="", yes="", danger=False):
+        """Ask before something that matters, in a dialog in the middle of the panel. The question's
+        first sentence is its title and the rest its detail, unless `detail` is given; `yes` names the
+        button ("Post now"); `danger` makes it red (something is lost or can't be taken back)."""
+        if not detail:
+            head, sep, rest = question.partition("? ")
+            if sep and rest.strip():
+                question, detail = head + "?", rest.strip()
         self.over, self.confirm_q = "confirm", (question, action)
+        self.machine.reset()
+        self.show_typed()
+        self.which.set_visible(False)
+        self.ask(question, detail, yes or "Yes", danger)
+
+    def ask(self, title, detail, yes, danger):
+        box = self.dialog
+        clear(box)
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0, halign=Gtk.Align.CENTER,
+                       valign=Gtk.Align.CENTER, hexpand=True, vexpand=True)
+        card.add_css_class("vk-confirm")
+        if danger:
+            card.add_css_class("danger")
+        mark = Gtk.Box(halign=Gtk.Align.START)
+        mark.add_css_class("vk-confirm-mark")
+        mark.append(lbl("!" if danger else "?", "vk-confirm-glyph"))
+        card.append(mark)
+        card.append(lbl(title, "vk-confirm-title", xalign=0, wrap=True, max_width_chars=38))
+        if detail:
+            card.append(lbl(detail, "vk-confirm-detail", xalign=0, wrap=True, max_width_chars=46))
+        row = Gtk.Box(spacing=10, halign=Gtk.Align.END)
+        row.add_css_class("vk-confirm-row")
+        for text, key, yes_, cls in (("Cancel", "Esc", False, "vk-confirm-no"), (yes, "↵", True, "vk-confirm-yes")):
+            b = Gtk.Button()
+            b.add_css_class(cls)
+            b.set_cursor(Gdk.Cursor.new_from_name("pointer"))
+            inner = Gtk.Box(spacing=8)
+            inner.append(lbl(text, "vk-confirm-btext"))
+            inner.append(lbl(key, "vk-confirm-key"))
+            b.set_child(inner)
+            b.connect("clicked", lambda _b, v=yes_: self.answer(v))
+            row.append(b)
+        card.append(row)
+        box.append(card)
+        if self.dialog_hide:
+            GLib.source_remove(self.dialog_hide)
+            self.dialog_hide = None
+        box.remove_css_class("open")
+        box.set_visible(True)
+        GLib.timeout_add(16, lambda: (box.add_css_class("open"), False)[1])   # after a frame: the motion runs
+
+    def answer(self, yes):
+        """The dialog's answer: yes runs the action, anything else keeps things as they are."""
+        if self.over != "confirm" or not self.confirm_q:
+            return
+        _q, action = self.confirm_q
+        self.over, self.confirm_q = None, None
+        self.close_dialog()
         self.draw()
+        if yes:
+            action()
+        else:
+            self.p.set_status("Kept", clear_after=3)
+
+    def close_dialog(self):
+        box = getattr(self, "dialog", None)
+        if box is None:
+            return
+        box.remove_css_class("open")
+
+        def hide():
+            self.dialog_hide = None
+            if "open" not in box.get_css_classes():
+                box.set_visible(False)
+            return False
+        if box.get_visible() and not self.dialog_hide:
+            self.dialog_hide = GLib.timeout_add(380, hide)   # it leaves faster than it came
 
     def show_custom(self, draw):
         """A tool's own overlay in the which-key slot: draw(box) fills it.
@@ -618,10 +698,8 @@ class Modal:
             self.custom(box)
             box.set_visible(True)
             return
-        if self.over == "confirm":
-            box.append(lbl(self.confirm_q[0], "vk-which-ask", xalign=0, wrap=True, max_width_chars=40))
-            box.append(self.title("y  yes      any other key  no"))
-            box.set_visible(True)
+        if self.over == "confirm":   # the dialog shows it, not the strip
+            box.set_visible(False)
             return
         if self.over == "palette":
             return self.draw_palette(box)

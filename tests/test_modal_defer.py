@@ -102,6 +102,14 @@ class WantsAllKeys(unittest.TestCase):
         self.assertEqual(seen, ["y"])       # the tool got it; the confirm didn't run
         self.assertIsNone(m.over)
 
+    def test_the_dialog_answers_yes_to_y_and_enter_and_no_to_anything_else(self):
+        for key, ran in (("y", True), ("Return", True), ("n", False), ("Escape", False), ("j", False)):
+            m, seen = self.make(busy=False, over="confirm")
+            m.p.set_status = lambda *a, **k: None
+            m.key(key, set())
+            self.assertEqual("ran" in seen, ran, key)
+            self.assertIsNone(m.over)
+
     def test_not_busy_keeps_the_pending_key(self):
         m, seen = self.make(busy=False, pending=" ")
         m.normal_key = lambda name, tok, mods: (seen.append("normal:" + name), True)[1]

@@ -2,6 +2,10 @@
 
 Newest first. Releases are tags (`vX.Y.Z`).
 
+## v0.14.0 -- 2026-12-10
+
+- **The confirm is a dialog now.** `Plugin.confirm` used to ask in the key strip at the bottom of the panel, easy to miss. It now opens a card in the middle of the panel over a dimmed page: a title, a line on what will happen, and two buttons, Cancel (Esc) and the action (Enter or y). It comes in with the family's slow-in slow-out and leaves faster. `confirm(question, action, detail="", yes="Post now", danger=True)` names the button and makes it red for something that can't be taken back; a question's first sentence is the title and the rest its detail, so every tool's existing confirms look right unchanged. Clicking outside the card cancels.
+
 ## v0.13.2 -- 2026-12-03
 
 - **A tool's mode pill can show its own picture**: `Plugin.icon` may be a `Gio.Icon` or an image path as well as a Nerd Font glyph, drawn as a vector at the glyph's size. For a tool no glyph says (Kīrti's conch).

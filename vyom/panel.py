@@ -347,6 +347,8 @@ class Panel(Gtk.ApplicationWindow):
         over.set_child(root)
         if self.vim.which.get_parent() is None:
             over.add_overlay(self.vim.which)
+        if self.vim.dialog.get_parent() is None:
+            over.add_overlay(self.vim.dialog)
         self.set_child(over)
 
         keys = Gtk.EventControllerKey()
