@@ -684,6 +684,15 @@ class Modal:
             return False
         self.which_id = GLib.timeout_add(WHICH_DELAY, show)
 
+    def show_strip(self, box):
+        """Show the strip at its new content's size. Its content changes while it shows (Space, then
+        Space t...), and the overlay kept the old, shorter height, so new rows ran out of the box."""
+        box.set_visible(True)
+        box.queue_resize()
+        par = box.get_parent()
+        if par is not None:
+            par.queue_allocate()
+
     def show_typed(self):
         typed = self.machine.typed()
         self.typed.set_label(typed)
@@ -696,7 +705,7 @@ class Modal:
         clear(box)
         if self.over == "custom" and self.custom is not None:
             self.custom(box)
-            box.set_visible(True)
+            self.show_strip(box)
             return
         if self.over == "confirm":   # the dialog shows it, not the strip
             box.set_visible(False)
@@ -714,7 +723,7 @@ class Modal:
         box.append(self.title(f"{K.spell(pending)}  ·  {name}"))
         items = [(K.spell(t), w, g) for t, w, g in km.next_keys(pending)]
         box.append(self.grid(items))
-        box.set_visible(True)
+        self.show_strip(box)
 
     def title(self, text):
         """The strip's title line: on a card it wraps instead of widening it."""
@@ -764,7 +773,7 @@ class Modal:
         scroll.set_child(inner)
         self.help_scroll = scroll
         box.append(scroll)
-        box.set_visible(True)
+        self.show_strip(box)
         box.queue_resize()
 
     def scroll_help(self, tok):
@@ -819,7 +828,7 @@ class Modal:
             box.append(lbl(f"{start + 1}–{start + len(shown)} of {len(rows)}", "vk-help-section", xalign=1))
         else:
             box.append(lbl(" ", "vk-help-section", xalign=1))
-        box.set_visible(True)
+        self.show_strip(box)
         box.queue_resize()
 
     def palette_key(self, name, tok, mods):

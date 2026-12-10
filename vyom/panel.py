@@ -660,7 +660,9 @@ class Panel(Gtk.ApplicationWindow):
         self.hint_clip = self.hint_box
         foot.append(self.hint_box)
         self.refresh_hints()
-        self.tab_hint = hint_label("H/L" if self.modal is not None else "Tab", "tabs")
+        # Plugin.tab_keys names the tab keys where a tool gives H / L to its own sections (Kīrti: "Tab").
+        self.tab_hint = hint_label(getattr(self.plugin, "tab_keys", "") or ("H/L" if self.modal is not None else "Tab"),
+                                   "tabs")
         self.tab_hint.set_visible(bool(self.tab_buttons))
         foot.append(self.tab_hint)
         # max_width_chars keeps its natural width small: a long message is

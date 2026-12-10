@@ -85,6 +85,8 @@ class Plugin:
     tabs = []
     tab = ""
     tab_class = "tab"           # css class of the tab buttons (bhava: glyphs)
+    tab_keys = ""               # the footer's name for the tab keys ("" = H/L, or Tab when not modal);
+                                # a tool that gives H / L to its own sections says "Tab"
     tabs_in_rail = False        # build_rail() shows the tabs: the top bar's tab buttons hide
     # Vim keys (ADR 0008), opt-in: NORMAL / INSERT modes, counts, Space as
     # the leader, ? help, Space Space palette. The tool's keys are data:

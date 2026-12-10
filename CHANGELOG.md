@@ -2,6 +2,11 @@
 
 Newest first. Releases are tags (`vX.Y.Z`).
 
+## v0.14.1 -- 2026-12-10
+
+- Fix: the which-key strip (Space, then a group) kept its old height when its rows changed, so new rows ran out of the box and over the footer. It's measured again on every redraw.
+- `Plugin.tab_keys` names the tab keys in the footer, for a tool that gives `H` / `L` to its own sections (Kīrti: `Tab`).
+
 ## v0.14.0 -- 2026-12-10
 
 - **The confirm is a dialog now.** `Plugin.confirm` used to ask in the key strip at the bottom of the panel, easy to miss. It now opens a card in the middle of the panel over a dimmed page: a title, a line on what will happen, and two buttons, Cancel (Esc) and the action (Enter or y). It comes in with the family's slow-in slow-out and leaves faster. `confirm(question, action, detail="", yes="Post now", danger=True)` names the button and makes it red for something that can't be taken back; a question's first sentence is the title and the rest its detail, so every tool's existing confirms look right unchanged. Clicking outside the card cancels.
