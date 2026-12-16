@@ -13,6 +13,7 @@ shloka_source = "Bhagavad Gītā 9.6"
 # the home page (scripts/build-site.py): the pitch and three ideas
 lead = "Panels that open instantly, and look the part."
 more = "Vyom replaces wofi in Vayu. Instead of scripts piping text rows into a generic list, each job is a tool: a small plugin with real layouts, live data, previews, toggles and a key for everything. Vyom is what they run in, so every tool opens instantly and looks the same."
+still = "assets/tour/still.webp"   # on M82, demo data (until its tour is made)
 
 [[ideas]]
 title = "One resident process"
