@@ -26,7 +26,7 @@ document.documentElement.classList.add("js");setTimeout(function(){document.docu
 </header>
 <main class="doc wrap">
   
-  <article class="prose"><p class="adrmeta"><span class="status accepted;">Accepted; the keyboard: ADR 17</span><span>ADR 0003 · 2026-10-19</span></p><h2 id="context"><a class="anchor" href="#context">#</a>Context</h2>
+  <article class="prose"><p class="adrmeta"><span class="status superseded">Superseded for panels by ADR 18 (panels are windows); the OSD and toasts are still layer surfaces</span><span>ADR 0003 · 2026-10-19</span></p><h2 id="context"><a class="anchor" href="#context">#</a>Context</h2>
 <p>Panels must float above every window, take the keyboard while open, and sit at an exact place (centred, or under the bar for quick settings). Regular windows are managed by the compositor's tiling rules and can't promise any of that.</p>
 <h2 id="decision"><a class="anchor" href="#decision">#</a>Decision</h2>
 <p>Every panel is a wlr-layer-shell surface (overlay layer, exclusive keyboard) via gtk4-layer-shell, which must be loaded before GTK: <code>vyom daemon</code> re-executes itself with the library in <code>LD_PRELOAD</code>.</p>
