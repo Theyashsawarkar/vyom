@@ -1,6 +1,6 @@
 # 3. Panels are layer-shell surfaces, through gtk4-layer-shell
 
-**Status:** Accepted; the keyboard: ADR 17  
+**Status:** Superseded for panels by ADR 18 (panels are windows); the OSD and toasts are still layer surfaces  
 **Date:** 2026-10-19
 
 ## Context

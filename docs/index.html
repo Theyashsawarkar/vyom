@@ -1,182 +1,94 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>vyom · Beautiful, keyboard-driven panels for Wayland: the runtime behind Vayu&#x27;s launcher and system panels.</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>vyom: Beautiful, keyboard-driven panels for Wayland: the runtime behind Vayu&#x27;s launcher and system panels.</title>
 <meta name="description" content="Beautiful, keyboard-driven panels for Wayland: the runtime behind Vayu&#x27;s launcher and system panels.">
-<meta property="og:title" content="vyom · Beautiful, keyboard-driven panels for Wayland: the runtime behind Vayu&#x27;s launcher and system panels.">
+<meta name="theme-color" content="#000000">
+<meta property="og:title" content="vyom: Beautiful, keyboard-driven panels for Wayland: the runtime behind Vayu&#x27;s launcher and system panels.">
 <meta property="og:description" content="Beautiful, keyboard-driven panels for Wayland: the runtime behind Vayu&#x27;s launcher and system panels.">
-<meta name="theme-color" content="#0e0f11">
+<meta property="og:image" content="https://vyom.theyashsawarkar.dev/assets/tour/poster.webp">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Tiro+Devanagari+Sanskrit&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css">
-<style>:root{--tool:#c9b6f2}.backdrop:before{background-image:url("assets/screenshots/dvara.webp")}</style>
+<link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/tiro-vayu.woff2" as="font" type="font/woff2" crossorigin>
+<script>/* the page waits, hidden, for its fonts (home.js then adds "ready"); if that never comes, show it anyway */
+document.documentElement.classList.add("js");setTimeout(function(){document.documentElement.classList.add("ready")},2500)</script>
+<link rel="stylesheet" href="assets/home.css">
+<script src="assets/home.js" defer></script>
 </head>
-<body class="home">
-<div class="backdrop" aria-hidden="true"></div>
-<header class="top"><div class="in">
-<a class="brand" href="index.html"><img src="assets/logo.svg" alt=""><span>vyom <small>व्योम</small></span></a>
-<nav><a href="index.html" class="on">Overview</a><a href="changelog.html" class="">Changelog</a><a href="adr/index.html" class=" hide">Decisions</a><a class="gh" href="https://github.com/Theyashsawarkar/vyom">GitHub</a></nav></div></header>
+<body id="top">
+<canvas class="breeze" aria-hidden="true"></canvas>
 <header class="hero">
-<img class="logo" src="assets/logo.svg" alt="vyom logo" width="104" height="104">
-<h1>vyom</h1>
-<div class="sa"><b lang="sa">व्योम</b> <i>“sky”</i> · panels runtime</div>
-<p class="lead">Beautiful, keyboard-driven panels for Wayland: the runtime behind Vayu&#x27;s launcher and system panels.</p>
-<figure class="shloka"><p lang="sa">यथाकाशस्थितो नित्यं वायुः सर्वत्रगो महान् ।<br>तथा सर्वाणि भूतानि मत्स्थानीत्युपधारय ॥</p><figcaption>As the great wind, moving everywhere, always rests in the sky, so all things rest in me. <cite>Bhagavad Gītā 9.6</cite></figcaption></figure>
-<div class="cta"><a class="btn primary" href="#install">Install</a><a class="btn" href="https://github.com/Theyashsawarkar/vyom">Source on GitHub</a><a class="btn" href="changelog.html">What's new in v0.14.1</a></div>
-<div class="meta"><span><b>v0.14.1</b> latest</span><span><b>39</b> releases</span><span><b>17</b> decisions recorded</span><span><b>MIT</b> license</span></div>
+  <a class="brand" href="#top" aria-label="vyom"><img class="logo tile" src="assets/logo.svg" alt="" width="76" height="76"><span aria-hidden="true">vyom</span></a>
+  <h1 class="verse long" lang="sa"><span class="sr-only" lang="en">vyom. </span><span class="l1">यथाकाशस्थितो नित्यं वायुः सर्वत्रगो महान् ।</span><span class="l2">तथा सर्वाणि भूतानि मत्स्थानीत्युपधारय ॥</span></h1>
+  <p class="gloss">As the great wind, moving everywhere, always rests in the sky, so all things rest in me.<cite>Bhagavad Gītā 9.6</cite></p>
+  <div class="hero-row">
+    <div class="pitch">
+      <p class="lead">Panels that open instantly, and look the part.</p>
+      <p class="more">Vyom replaces wofi in Vayu. Instead of scripts piping text rows into a generic list, each job is a tool: a small plugin with real layouts, live data, previews, toggles and a key for everything. Vyom is what they run in, so every tool opens instantly and looks the same.</p>
+      <div class="cta"><a class="btn primary" href="#install">Install vyom</a><a class="btn" href="#features">See what it does</a></div>
+    </div>
+    <figure class="video still" id="tour"><img src="assets/screenshots/dvara.webp" alt="vyom: Beautiful, keyboard-driven panels for Wayland: the runtime behind Vayu&#x27;s launcher and system panels." loading="eager"></figure>
+  </div>
 </header>
-<figure class="shot"><img src="assets/screenshots/dvara.webp" alt="dvara, the app launcher: search on top, apps on the left, the selected app's preview and actions on the right" fetchpriority="high"></figure>
-<div class="wrap"><aside class="toc"><b>On this page</b><a class="l2" href="#the-tools">The tools</a><a class="l2" href="#install">Install</a><a class="l2" href="#usage">Usage</a><a class="l3" href="#vim-keys">Vim keys</a><a class="l2" href="#several-panels-per-workspace">Several panels, per workspace</a><a class="l2" href="#configuration">Configuration</a><a class="l3" href="#live-state">Live state</a><a class="l3" href="#volume-and-brightness-keys">Volume and brightness keys</a><a class="l2" href="#writing-a-tool">Writing a tool</a><a class="l3" href="#vim-keys-in-a-tool">Vim keys in a tool</a><a class="l2" href="#troubleshooting">Troubleshooting</a><a class="l2" href="#contributing">Contributing</a><a class="l2" href="#license">License</a></aside><article>
-<p align="center">
-  <img alt="kendra, quick settings" src="assets/screenshots/kendra.webp" width="32%">
-  <img alt="bhava, the emoji picker" src="assets/screenshots/bhava.webp" width="66%">
-</p>
-<blockquote><p><em>Vyom</em> (व्योम) is Sanskrit for "sky": the space everything sits in.</p></blockquote>
-<p>Vyom replaces wofi in Vayu. Instead of scripts piping text rows into a generic list, each job is a <strong>tool</strong>: a small plugin with real layouts, live data, previews, toggles and a key for everything. Vyom is what they run in: one resident process with a shared panel, theme and plugin API, so every tool opens instantly and looks the same.</p>
-<h2 id="the-tools"><a class="anchor" href="#the-tools">#</a>The tools</h2>
-<p><strong>Each tool is its own repository</strong>, so you install only the ones you want:</p>
-<div class="table"><table><thead><tr><th>Tool</th><th></th><th>What it does</th></tr></thead><tbody><tr><td><a href="https://github.com/Theyashsawarkar/dvara">dvara</a></td><td>द्वार, gateway</td><td>app launcher: frequent apps first, app actions, open windows</td></tr><tr><td><a href="https://github.com/Theyashsawarkar/ganit">ganit</a></td><td>गणित, mathematics</td><td>calculator: answers as you type, units, currency, history</td></tr><tr><td><a href="https://github.com/Theyashsawarkar/smriti">smriti</a></td><td>स्मृति, memory</td><td>clipboard history: links, images, code told apart; pins</td></tr><tr><td><a href="https://github.com/Theyashsawarkar/bhava">bhava</a></td><td>भाव, feeling</td><td>emoji: a grid, recents, skin tones; types it for you</td></tr><tr><td><a href="https://github.com/Theyashsawarkar/tarang">tarang</a></td><td>तरंग, wave</td><td>Wi‑Fi with live signal, inline passwords, and the hotspot</td></tr><tr><td><a href="https://github.com/Theyashsawarkar/setu">setu</a></td><td>सेतु, bridge</td><td>Bluetooth: devices with battery, discovery, pairing</td></tr><tr><td><a href="https://github.com/Theyashsawarkar/doot">doot</a></td><td>दूत, messenger</td><td>your phone (KDE Connect): battery, send files, ring, browse</td></tr><tr><td><a href="https://github.com/Theyashsawarkar/patra">patra</a></td><td>पात्र, vessel</td><td>Docker: containers by project, live CPU/memory, logs</td></tr><tr><td><a href="https://github.com/Theyashsawarkar/akashvani">akashvani</a></td><td>आकाशवाणी, voice from the sky</td><td>notifications: on screen with actions, history, do not disturb</td></tr><tr><td><a href="https://github.com/Theyashsawarkar/raga">raga</a></td><td>राग, melody</td><td>YouTube music (into MPD) and video (mpv)</td></tr><tr><td><a href="https://github.com/Theyashsawarkar/mudra">mudra</a></td><td>मुद्रा, gesture</td><td>keybinding search by what it does; Enter runs it</td></tr><tr><td><a href="https://github.com/Theyashsawarkar/urja">urja</a></td><td>ऊर्जा, energy</td><td>battery: charge, time left, health, power profile</td></tr><tr><td><a href="https://github.com/Theyashsawarkar/vishram">vishram</a></td><td>विश्राम, rest</td><td>power menu: one letter each, countdown with cancel</td></tr><tr><td><a href="https://github.com/Theyashsawarkar/kendra">kendra</a></td><td>केन्द्र, centre</td><td>quick settings: toggles, sliders, battery, lock, power</td></tr></tbody></table></div>
-<h2 id="install"><a class="anchor" href="#install">#</a>Install</h2>
-<p>Requirements: Python 3.11+, PyGObject (with pycairo, for tools that draw), GTK 4, <a href="https://github.com/wmww/gtk4-layer-shell">gtk4-layer-shell</a>, a compositor with the layer-shell protocol (sway, Hyprland, river, Wayfire, labwc…), and a <a href="https://www.nerdfonts.com">Nerd Font</a> for the icons.</p>
-<pre class="code" data-lang="sh"><code># Arch
-sudo pacman -S --needed python-gobject python-cairo gtk4 gtk4-layer-shell ttf-jetbrains-mono-nerd
 
-git clone https://github.com/Theyashsawarkar/vyom ~/.local/share/vyom/core
-ln -s ~/.local/share/vyom/core/bin/vyom ~/.local/bin/vyom
+<main class="wrap">
+  <section id="why" class="block" aria-labelledby="why-h">
+    <div class="head"><h2 id="why-h">Made to stay out of your way</h2><p>What vyom is built around.</p></div>
+    <div class="ideas glass"><div class="idea"><span class="orb" aria-hidden="true"><svg class="" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2.5 4.5 13.5H12l-1 8 8.5-11H12Z"/></svg></span><h3>One resident process</h3><p>Every panel opens instantly.</p></div><div class="idea"><span class="orb" aria-hidden="true"><svg class="" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h3.5l2.5-6 4 12 2.5-6H21"/></svg></span><h3>Real layouts, live data</h3><p>Not a list of text rows: each tool draws what it needs.</p></div><div class="idea"><span class="orb" aria-hidden="true"><svg class="" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 2.5 8.5 12 13.5l9.5-5Z"/><path d="m2.5 12.5 9.5 5 9.5-5M2.5 16.5l9.5 5 9.5-5"/></svg></span><h3>Each tool its own project</h3><p>Install only the ones you want.</p></div></div>
+  </section>
+  
+  <section id="install" class="block" aria-labelledby="install-h">
+    <div class="head"><h2 id="install-h">Install vyom</h2><p>One line with kosha, or by hand from the repository.</p></div>
+    <div class="chan" role="radiogroup" aria-label="How to install" data-repo="Theyashsawarkar/vyom">
+      <button class="ch glass" type="button" role="radio" aria-checked="true" data-cmd="kosha install vyom">
+        <span class="top"><span class="dot" aria-hidden="true"></span><span class="name">With kosha</span><span class="ver" data-ver="stable"></span></span>
+        <span class="what">Vayu's package manager: the newest release, its dependencies, and updates with <code>kosha update</code>.</span>
+        <span class="tag good">The easy way</span></button>
+      <button class="ch glass" type="button" role="radio" aria-checked="false" tabindex="-1" data-cmd="git clone https://github.com/Theyashsawarkar/vyom">
+        <span class="top"><span class="dot" aria-hidden="true"></span><span class="name">By hand</span><span class="ver">main</span></span>
+        <span class="what">Straight from the repository, without kosha. The guide has every step.</span>
+        <span class="tag wait">You keep it updated</span></button>
+    </div>
+    <pre class="snippet"><code id="install-cmd">kosha install vyom</code><button class="copy" type="button">Copy</button></pre>
+    <div class="checks">
+      
+      <div><h3>It does</h3><p class="row"><i class="ok" aria-hidden="true">✓</i><span>Installs the newest release of vyom</span></p><p class="row"><i class="ok" aria-hidden="true">✓</i><span>Brings what it depends on</span></p><p class="row"><i class="ok" aria-hidden="true">✓</i><span><code>kosha update</code> keeps it current; <code>kosha remove</code> takes it away</span></p></div>
+      <div><h3>If something fails</h3>
+        <p class="row"><i class="look" aria-hidden="true">!</i><span><code>kosha doctor</code> says what's wrong</span></p>
+        <p class="row"><i class="look" aria-hidden="true">!</i><span><a href="guide.html#troubleshooting">Troubleshooting</a> lists known problems</span></p>
+        <p class="row"><i class="look" aria-hidden="true">!</i><span><a href="https://github.com/Theyashsawarkar/vyom/issues">Report a problem</a> on GitHub</span></p></div>
+    </div>
+  </section>
+  <section id="docs" class="block" aria-labelledby="docs-h">
+    <div class="head"><h2 id="docs-h">Read more</h2></div>
+    <nav class="bento n6" aria-labelledby="docs-h"><a class="bx glass b-guide" href="guide.html"><h3>The guide</h3><p>Everything in one page: install, use, configure.</p><span class="art lines" aria-hidden="true"><span>The tools</span><span>Usage</span><span>Several panels, per workspace</span><span>Configuration</span><span>Writing a tool</span><span>Troubleshooting</span></span></a><a class="bx glass b-use" href="guide.html#usage"><h3>Usage</h3><p>Every key and command.</p></a><a class="bx glass b-conf" href="guide.html#configuration"><h3>Configuration</h3><p>Every setting, and where it lives.</p></a><a class="bx glass b-tr" href="guide.html#troubleshooting"><h3>Troubleshooting</h3><p>Problems by what you see, each with its fix.</p></a><a class="bx glass b-adr" href="adr/index.html"><h3>Decisions</h3><p>17 recorded: what was chosen, and why.</p></a><a class="bx glass b-log" href="changelog.html"><h3>Changelog</h3><p>What changed and why, newest first.</p><span class="art logline"><time>v0.14.1</time><span>Fix: the which-key strip (Space, then a group) kept its old height when its rows changed, so new rows ran out of the box</span></span></a></nav>
+  </section>
+  
+</main>
 
-# then the tools you want, e.g.
-git clone https://github.com/Theyashsawarkar/dvara ~/.local/share/vyom/plugins/dvara
-git clone https://github.com/Theyashsawarkar/ganit ~/.local/share/vyom/plugins/ganit</code></pre>
-<p>In your compositor (sway shown):</p>
-<pre class="code" data-lang="sh"><code>exec vyom daemon                      # start it in the background at login
-bindsym $mod+d exec vyom dvara        # each tool on its own key; again closes it
-bindsym $mod+c exec vyom ganit
-layer_effects &quot;vyom&quot; {                # SwayFX: blurred glass behind every panel
-    blur enable
-    corner_radius 20
-    shadows enable
-}</code></pre>
-<h2 id="usage"><a class="anchor" href="#usage">#</a>Usage</h2>
-<pre class="code" data-lang=""><code>vyom &lt;tool&gt; [args]        open a tool on this workspace (e.g. vyom tarang, vyom raga video); again closes it
-vyom dmenu [-p PROMPT] [--markup] &lt; lines
-                          pick one line: printed on stdout, exit 1 on Esc (like wofi --dmenu)
-vyom list                 installed tools, and why one is skipped
-vyom daemon | reload | quit
-vyom quick                quick settings (the kendra tool)</code></pre>
-<p>Vyom keeps one resident process (a GTK single-instance app). Once it's running, <code>vyom &lt;tool&gt;</code> only sends it a D-Bus message, so a panel opens in well under a tenth of a second. <code>vyom dmenu</code> makes any script's picker a Vyom panel: <code>printf &#x27;Accept\nReject\n&#x27; | vyom dmenu -p &quot;Pair?&quot;</code>.</p>
-<p>Every panel: type to search, <code>Up</code>/<code>Down</code> (or <code>Ctrl+K</code>/<code>Ctrl+J</code>) move, <code>Page Up</code>/<code>Page Down</code> jump, <code>Enter</code> runs, <code>Esc</code> closes it (only the panel with the keyboard; others stay open). A tool's tabs are its main kinds (ganit's Calculate and Convert, tarang's Networks and Hotspot), shown by name and switched the same way everywhere: <code>Tab</code> / <code>Shift+Tab</code> (or <code>Ctrl+L</code>/<code>Ctrl+H</code>) for the next/previous tab and <code>Ctrl+1..9</code> (<code>Ctrl+0</code>: the tenth) by place, which each tab's tooltip says. A tool opens from its own key; <code>Tab</code> never leaves it for another tool. Each tool adds its own keys (shown in its footer and README).</p>
-<div class="table"><table><thead><tr><th>Key</th><th>Action</th></tr></thead><tbody><tr><td><code>Up / Down</code></td><td>Move to the previous / next result</td></tr><tr><td><code>Ctrl+K / Ctrl+J</code></td><td>Move to the previous / next result</td></tr><tr><td><code>Page Up / Page Down</code></td><td>Jump a page of results</td></tr><tr><td><code>Enter</code></td><td>Open or run the selected result</td></tr><tr><td><code>Tab / Shift+Tab</code></td><td>Switch to the next / previous tab (tools with tabs; wraps around)</td></tr><tr><td><code>Ctrl+H / Ctrl+L</code></td><td>Switch to the previous / next tab (tools with tabs)</td></tr><tr><td><code>Ctrl+1..9</code></td><td>Switch to the first..ninth tab (Ctrl+0: the tenth; its tooltip says which)</td></tr><tr><td><code>F11</code></td><td>Toggle fullscreen (each tool remembers it)</td></tr><tr><td><code>Esc</code></td><td>Close the panel (only the one with the keyboard; others stay open)</td></tr></tbody></table></div>
-<p>On a card (the power menu, quick settings, the battery), <code>Space</code> never presses the focused button; <code>Enter</code> does.</p>
-<h3 id="vim-keys"><a class="anchor" href="#vim-keys">#</a>Vim keys</h3>
-<p>A tool written for them (<code>modal = True</code>, <a href="adr/0008-vim-keys-in-the-panel.html">ADR 8</a>) has vim's modes instead: in <strong>NORMAL</strong> mode every key is a command and typing changes nothing; in <strong>INSERT</strong> mode keys type (<code>Esc</code> goes back). The footer shows the mode, the keys typed so far and this mode's keys; after <code>Space</code> (or any prefix) a strip shows what comes next. The same keys work in every such tool:</p>
-<div class="table"><table><thead><tr><th>Key</th><th>Action</th></tr></thead><tbody><tr><td><code>j / k</code></td><td>Move down / up (a count first moves further: <code>5j</code>)</td></tr><tr><td><code>g g / G</code></td><td>Jump to the first / last result (<code>5G</code>: the fifth)</td></tr><tr><td><code>Ctrl+d / Ctrl+u</code></td><td>Scroll half a page down / up</td></tr><tr><td><code>H / L</code></td><td>Switch to the previous / next tab (<code>Tab</code>, <code>Ctrl+H/L</code> still work)</td></tr><tr><td><code>/</code></td><td>Search again: clear the box and type</td></tr><tr><td><code>i</code></td><td>Type in the search box (insert mode)</td></tr><tr><td><code>Enter</code></td><td>Open or run the selected result</td></tr><tr><td><code>q</code></td><td>Close the panel</td></tr><tr><td><code>Esc</code></td><td>Cancel a pending key, then clear the search, then close</td></tr><tr><td><code>?</code></td><td>Show every key of this view</td></tr><tr><td><code>Space Space</code></td><td>Open the palette: every action here, type to filter, <code>Enter</code> runs</td></tr><tr><td><code>Space ?</code></td><td>Show every key of this view</td></tr><tr><td><code>Space q</code></td><td>Close the panel</td></tr><tr><td><code>Space t &lt;initial&gt;</code> / <code>Space t 1..9</code></td><td>Switch to a tab</td></tr><tr><td><code>Space u f</code></td><td>Toggle fullscreen (<code>F11</code> too)</td></tr><tr><td><code>Space r</code></td><td>Reload what the panel shows</td></tr></tbody></table></div>
-<p>In insert mode: <code>Esc</code> back to normal, <code>Ctrl+J/K</code> move the results, <code>Enter</code> runs. On a card: <code>j / k</code> move between its controls, <code>h / l</code> move a slider (else left/right), <code>0 / $</code> its minimum/maximum, <code>Enter</code> toggles or opens. A question (deleting something) takes <code>y</code> for yes; any other key keeps things.</p>
-<p>The <code>Space</code> groups mean the same in every tool, so a tool may leave one empty but never use its letter for something else: <code>Space</code> palette, <code>?</code> keys, <code>q</code> close, <code>t</code> tabs, <code>u</code> toggles, <code>y</code> copy, <code>f</code> find, <code>s</code> sort, <code>r</code> refresh, <code>a</code> add, <code>d</code> delete, <code>e</code> edit, <code>o</code> open outside, <code>g</code> go to, <code>m</code> mark, <code>,</code> settings, <code>k</code> ask AI. A tool's own groups use the other letters (b c h i j l n p v w x z).</p>
-<h2 id="several-panels-per-workspace"><a class="anchor" href="#several-panels-per-workspace">#</a>Several panels, per workspace</h2>
-<p>Panels behave like windows that know their place (ADR 17):</p>
-<ul><li><strong>A panel belongs to the workspace it opened on.</strong> Switch away and it hides, with everything in it kept: what you typed, the selection, the scroll, the page you were on. Come back and it's there as you left it. Each workspace has its own panels; move a workspace to another monitor and its panels go with it. Vyom follows sway's IPC events for this (nothing polls); on other compositors panels behave as if there were one workspace.</li><li><strong>Several open at once, by place.</strong> Each panel has a slot: the centre (the launcher, calculator, clipboard, Wi-Fi…) or the corner or edge it's anchored to (quick settings: top right, under the bar). Panels in different slots stay open side by side: pick an app in the launcher, click the quick settings on the bar, and both are open. They never cover each other: the centre panel moves over to clear the corner one (narrower only if the screen leaves no room) and moves back when it closes. Opening a panel whose slot is taken covers the one there, which keeps its state: its key brings it back as it was.</li><li><strong>The keyboard is like a window's.</strong> The panel opened last has it; click another panel and that one does, and comes to the top. It's the lit glass; the others are quieter glass, just as readable. Click a window and the keyboard goes to the window; the panels stay open (<code>Esc</code> or their key closes them). <code>Esc</code> closes only the panel with the keyboard, which then goes back to the one that had it before. A tool's own key (<code>vyom &lt;tool&gt;</code>, a bar click) opens or closes only that panel.</li><li><strong>Pickers don't linger.</strong> <code>vyom dmenu</code>'s picker (a script waits for it) closes, answering nothing, when it loses the keyboard, is covered, or you leave its workspace; a panel it covered comes back.</li></ul>
-<pre class="code" data-lang="toml"><code>[plugin.kendra]
-slot = &quot;center&quot;              # the slot it takes: &quot;center&quot;, &quot;top-right&quot;, &quot;top&quot;, &quot;bottom-left&quot;…
-                             # (default: from where the tool anchors itself; only which panels
-                             # share a place changes, not where it&#x27;s drawn)
-[plugin.vishram]
-transient = true             # close when it loses the keyboard or its workspace, like dmenu
-[vyom]
-follow_workspaces = false    # panels ignore workspaces (one set for every workspace)</code></pre>
-<h2 id="configuration"><a class="anchor" href="#configuration">#</a>Configuration</h2>
-<p><code>~/.config/vyom/config.toml</code>, all optional (<a href="https://github.com/Theyashsawarkar/vyom/blob/main/examples/config.toml"><code>examples/config.toml</code></a>):</p>
-<pre class="code" data-lang="toml"><code>[vyom]
-disabled = [&quot;raga&quot;]          # installed tools not to load
-width = 900                  # every panel opens at this size (times scale = 1.25)
-height = 520
-opacity = 0.72               # panel background: 1 solid, lower = more glass
-warm_up = true               # draw the launcher, then every kept panel, once off screen at start: first openings are instant
-release_after = 600          # seconds a rarely used hidden panel keeps its surface (graphics memory); false: always
-keep = [&quot;dvara&quot;, &quot;ganit&quot;]    # panels that always keep theirs (the launcher always does)
-keep_often = 5               # ...and any opened this many times in the last week (0: off)
-live = true                  # publish the live system state for other programs (ADR 12); panels use it either way
-css = [&quot;~/.local/state/varna/vyom.css&quot;]   # more stylesheets, loaded last (a theme&#x27;s colours)
-
-[plugin.tarang]              # each tool&#x27;s settings: see its README
-hotspot_command = &quot;vayu-hotspot&quot;
-keep = true                  # in any tool&#x27;s section: always keep (true) or may let go (false)</code></pre>
-<h3 id="live-state"><a class="anchor" href="#live-state">#</a>Live state</h3>
-<p>Vyom follows the system once, for its whole life, by the signals its daemons send anyway: NetworkManager (Wi-Fi, the hotspot, wired), BlueZ (the adapter, every device and its battery), UPower, power-profiles-daemon, the sound server (<code>pactl subscribe</code>), the backlight (udev), systemd user units and the GNOME colour scheme. Nothing polls; with nothing changing, nothing wakes. Panels read it (<code>from vyom import live</code>: <code>live.get(&quot;wifi&quot;)</code> is a dict at once, <code>live.watch(name, fn)</code> while they show), so they open on the current state without running a command (ADR 12). Its <code>connections</code> are every way the machine is online, the main one first: Wi-Fi, Ethernet, a phone over USB, mobile, Bluetooth, a VPN over what it rides on (ADR 16).</p>
-<p>Graphs open with their history drawn (ADR 13): <code>live.history(&quot;net&quot;)</code> is the last minute of each connected device's speed (its byte counters, read every 2 s while something is connected, every second while a panel draws them; about 0.3 wakeups a second), <code>live.history(&quot;battery&quot;)</code> the charge over the last hours (UPower's own record and every change since). Not in the state files or pushed on D-Bus; <code>History(name)</code> on <code>dev.vayu.Vyom.State</code> returns one when asked.</p>
-<p>Other programs get the same, from one owner: the D-Bus object <code>/dev/vayu/Vyom/State</code> on <code>dev.vayu.Vyom</code> (interface <code>dev.vayu.Vyom.State</code>: a JSON string property per source, <code>PropertiesChanged</code>, <code>Get(name)</code>), and <code>$XDG_RUNTIME_DIR/vayu/state/&lt;name&gt;.json</code>, replaced by an atomic rename only when it changes. Sources: <code>wifi</code> (without the scan list), <code>bluetooth</code>, <code>battery</code>, <code>power_profiles</code>, <code>volume</code>, <code>brightness</code>, <code>units</code>, <code>theme</code>. A source is published at most four times a second, except the two you change a step at a time (ADR 14): <code>volume</code> at once (the default output: <code>sink</code>, <code>device</code>, <code>volume</code>, <code>muted</code>, and <code>bus</code>, <code>api</code>, <code>form_factor</code>, <code>port</code> to tell earbuds from a TV; <code>{&quot;sink&quot;: &quot;&quot;}</code> with no output, <code>null</code> while nothing follows the sound server) and <code>brightness</code> up to 20 times a second. Vayu's bar capsule and ekatva's phone panel follow these instead of watching the sound server and the backlight themselves.</p>
-<pre class="code" data-lang="sh"><code>gdbus call --session -d dev.vayu.Vyom -o /dev/vayu/Vyom/State -m dev.vayu.Vyom.State.Get battery
-cat $XDG_RUNTIME_DIR/vayu/state/wifi.json</code></pre>
-<h3 id="volume-and-brightness-keys"><a class="anchor" href="#volume-and-brightness-keys">#</a>Volume and brightness keys</h3>
-<p>One call does a volume or brightness step (ADR 15): Vyom already knows the level, so it works out the new one, shows the slider at once (a desktop notification with the <code>value</code> hint, the same look in any notification server) and applies it behind it: one <code>pactl</code> at a time for the volume (a burst of steps stacks on the level asked for; 0% mutes, any step unmutes), logind's <code>SetBrightness</code> for the backlight (no process; <code>brightnessctl</code> without logind). It answers <code>false</code> when it doesn't know the level, so a key script can fall back to its own way:</p>
-<pre class="code" data-lang="sh"><code>busctl --user call dev.vayu.Vyom /dev/vayu/Vyom/Osd dev.vayu.Vyom.Osd Step s &#x27;volume +5&#x27;      # b true
-busctl --user call dev.vayu.Vyom /dev/vayu/Vyom/Osd dev.vayu.Vyom.Osd Step s &#x27;volume mute-toggle&#x27;
-busctl --user call dev.vayu.Vyom /dev/vayu/Vyom/Osd dev.vayu.Vyom.Osd Step s &#x27;brightness -5&#x27;</code></pre>
-<p><code>~/.config/vyom/style.css</code> loads after the tools' styles, to restyle anything; the <code>css</code> files load after that. Colours are named (<code>@base</code>, <code>@text</code>, <code>@accent</code>, <code>@mauve</code>...: Catppuccin Mocha by default), so a theme only has to redefine them: <a href="https://github.com/Theyashsawarkar/varna">varna</a> writes such a file.</p>
-<h2 id="writing-a-tool"><a class="anchor" href="#writing-a-tool">#</a>Writing a tool</h2>
-<p>A tool is a directory with a <code>plugin.toml</code> and a Python package of the same name exporting a <code>Plugin</code> class:</p>
-<pre class="code" data-lang="toml"><code># plugin.toml
-name = &quot;hello&quot;
-title = &quot;Hello&quot;
-version = &quot;0.1.0&quot;
-vyom = &quot;0.2&quot;
-icon = &quot;󰞅&quot;          # Nerd Font glyph for the mode pill
-color = &quot;mauve&quot;     # sky blue teal red peach mauve yellow green rose lavender
-requires = []       # tools it needs; it&#x27;s skipped (with the reason) without them</code></pre>
-<pre class="code" data-lang="python"><code># hello/__init__.py
-from vyom import Hint, Plugin as Base, Row, Section, ui, util
-
-class Plugin(Base):
-    preview = True                       # a preview pane on the right
-    hints = [Hint(&quot;Enter&quot;, &quot;greet&quot;)]
-    tabs = [(&quot;people&quot;, &quot;People&quot;), (&quot;places&quot;, &quot;Places&quot;)]   # optional: Ctrl+H/L, Ctrl+1..9
-
-    def search(self, query):             # runs in a worker thread
-        return [Section(&quot;People&quot;), Row(&quot;World&quot;, &quot;the usual&quot;, icon=&quot;󰞅&quot;, data=&quot;world&quot;)]
-
-    def build_preview(self, row):        # main thread
-        return ui.vbox(ui.title(f&quot;Hello, {row.title}&quot;), ui.meta(&quot;a preview&quot;))
-
-    def activate(self, row, mods):       # Enter; return True to close
-        util.notify(&quot;Hello&quot;, row.data)
-        return True</code></pre>
-<p>Layouts: <code>&quot;list&quot;</code> (rows, sections, preview), <code>&quot;grid&quot;</code> (cells, like the emoji picker) and <code>&quot;card&quot;</code> (build the whole panel in <code>build_card()</code>). A list can show a status strip above its rows (<code>build_strip()</code>: what's connected, what needs you), and a <code>Row</code> can carry coloured <code>chips</code> and signal bars (<code>level</code>, <code>level_text</code>, <code>level_color</code>). <code>vyom.ui</code> has the shared pieces: <code>hero</code>, <code>ring</code>, <code>bars</code>, <code>meter</code>, <code>steps</code>, <code>notice</code>, <code>segmented</code>, and buttons that show their key (<code>ui.button(&quot;Forget&quot;, forget, &quot;danger&quot;, key=&quot;Ctrl+F&quot;)</code>), and an on/off <code>ui.switch</code> for a header. The footer shows <code>hints</code>, or <code>tab_hints()</code> when the keys differ by tab (or mode); a <code>set_status(&quot;…&quot;)</code> message takes their place while it shows, so it's never cut short. See <code>vyom/plugin.py</code> for every hook (<code>tabs</code> with <code>self.tab</code>, <code>tab_changed</code> and <code>select_tab</code>; <code>header_extra</code>, <code>key</code>, <code>opened</code>, <code>closed</code>, <code>live</code>, <code>anchor</code>, <code>slot</code>, <code>transient</code>, <code>prewarm</code> to fill caches while Vyom is idle after it starts, <code>parked</code> / <code>unparked</code> when its panel hides and shows again without closing: its workspace was left, or another panel took its slot…), <code>vyom/ui.py</code> for widgets (<code>warm_icons</code> for a tool's icons), and any tool repo for a worked example. Put it in <code>~/.local/share/vyom/plugins/hello</code> (or a directory in <code>$VYOM_PLUGIN_PATH</code>) and <code>vyom reload</code>.</p>
-<h3 id="vim-keys-in-a-tool"><a class="anchor" href="#vim-keys-in-a-tool">#</a>Vim keys in a tool</h3>
-<p>Set <code>modal = True</code> and return the tool's keys as data from <code>keys(tab)</code>; the panel does the modes, counts, sequences, which-key strip, help and palette:</p>
-<pre class="code" data-lang="python"><code>from vyom.keys import Bind
-
-class Plugin(Base):
-    modal = True
-    start_mode = &quot;insert&quot;                # a search-first tool; &quot;normal&quot; for one you manage things in
-    key_groups = {&quot; c&quot;: &quot;container&quot;}     # names for the tool&#x27;s own Space groups
-
-    def keys(self, tab):
-        return [Bind(&quot;dd&quot;, &quot;remove&quot;, &quot;Remove the container (asks first)&quot;),
-                Bind(&quot; cr&quot;, &quot;restart&quot;, &quot;Restart the container&quot;),
-                Bind(&quot; yy&quot;, &quot;copy&quot;, &quot;Copy the name&quot;)]
-
-    def v_remove(self, count, arg):      # an action &quot;verb:arg&quot; runs v_&lt;verb&gt;(count, arg)
-        row = self.panel.selected_row()
-        self.confirm(f&quot;Remove {row.title}?&quot;, lambda: ...)</code></pre>
-<p>A bind with the same keys as one of the panel's replaces it. A card lists its text boxes in <code>editables()</code> (they type only in insert mode); <code>escape()</code> takes <code>Esc</code> first (unpick something); <code>mode_hints(mode)</code> gives the footer's keys per mode; <code>key()</code> still sees every key first, for a tool's own overlay. <code>vyom.keys.annotations()</code> writes the <code># keybind:</code> lines from the same binds (ganit's <code>scripts/keybinds.py</code> is an example). The panel also gives every modal tool <code>Space u p</code> (show or hide the preview, remembered per tool) and, on a card, a visible cursor on the focused control; a tool can add a side rail left of its results with <code>build_rail()</code> (<code>tabs_in_rail = True</code> when the rail shows its tabs). Python tools outside Vyom vendor the keys module with <code>scripts/vendor-keys.sh &lt;file&gt;</code>.</p>
-<h2 id="troubleshooting"><a class="anchor" href="#troubleshooting">#</a>Troubleshooting</h2>
-<ul><li><strong>A tool doesn't open.</strong> <code>vyom list</code> shows every installed tool and why one is skipped (a missing requirement, or a Vyom too old for it).</li><li><strong>Something failed.</strong> The daemon logs to the journal: <code>journalctl --user -u vyom -u vyom-daemon -b</code> (without systemd: <code>~/.local/state/vyom/daemon.log</code>); look for a <code>Traceback</code>. <code>vyom quit; vyom &lt;tool&gt;</code> restarts it.</li><li><strong>"Failed to initialize layer surface" / panels open as normal windows.</strong> gtk4-layer-shell has to load before GTK; <code>vyom daemon</code> does this itself through <code>LD_PRELOAD</code>, so start Vyom with <code>vyom daemon</code>, not <code>python -m vyom.app</code>.</li><li><strong>No blur or rounded corners.</strong> That's the compositor's part: on SwayFX use the <code>layer_effects &quot;vyom&quot;</code> block above; Hyprland: <code>layerrule = blur, vyom</code>.</li><li><strong>Icons show as boxes.</strong> Install a <a href="https://www.nerdfonts.com">Nerd Font</a>.</li><li><strong>A panel stays when I switch workspaces / opens on the wrong monitor.</strong> Vyom follows sway through <code>$SWAYSOCK</code>; the daemon logs <code>no sway socket</code> or <code>sway IPC closed</code> when it can't. <code>[vyom] follow_workspaces = false</code> turns it off.</li><li><strong>Two panels overlap.</strong> They don't: a centre panel moves (and on a small screen narrows, down to 640 px) to clear an edge panel beside it. Only on a very small screen can they overlap; the one with the keyboard is drawn on top then (click the other to bring it up).</li></ul>
-<h2 id="contributing"><a class="anchor" href="#contributing">#</a>Contributing</h2>
-<p>Bug reports, ideas and pull requests are welcome: see <a href="https://github.com/Theyashsawarkar/vyom/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> for the development setup and the API rules, and <a href="changelog.html">CHANGELOG.md</a> for what changed in each release. A problem with one tool belongs in that tool's repository. Please report security issues privately (<a href="https://github.com/Theyashsawarkar/vyom/blob/main/SECURITY.md">SECURITY.md</a>).</p>
-<h2 id="license"><a class="anchor" href="#license">#</a>License</h2>
-<p><a href="https://github.com/Theyashsawarkar/vyom/blob/main/LICENSE">MIT</a></p>
-</article></div>
-<footer><div class="in glass"><div class=""><h4>Desktop</h4><div class="list"><a href="https://vayu.theyashsawarkar.dev/" class="">vayu <span>the keyboard-driven Wayland desktop</span></a></div></div><div class="g2"><h4>Apps</h4><div class="list"><a href="https://kosha.theyashsawarkar.dev/" class="">kosha <span>package manager</span></a><a href="https://nada.theyashsawarkar.dev/" class="">nada <span>music player</span></a><a href="https://drishya.theyashsawarkar.dev/" class="">drishya <span>video player</span></a><a href="https://darshan.theyashsawarkar.dev/" class="">darshan <span>document viewer</span></a><a href="https://sangam.theyashsawarkar.dev/" class="">sangam <span>pull requests in the terminal</span></a><a href="https://narada.theyashsawarkar.dev/" class="">narada <span>mail and chat in the terminal</span></a><a href="https://pattan.theyashsawarkar.dev/" class="">pattan <span>ports and tunnels</span></a><a href="https://nauka.theyashsawarkar.dev/" class="">nauka <span>Docker in the terminal</span></a><a href="https://vaikhari.theyashsawarkar.dev/" class="">vaikhari <span>posts to X and LinkedIn</span></a><a href="https://dvarapala.theyashsawarkar.dev/" class="">dvarapala <span>commands for AI agents, approved</span></a><a href="https://pramana.theyashsawarkar.dev/" class="">pramana <span>password prompts</span></a><a href="https://vesha.theyashsawarkar.dev/" class="">vesha <span>Claude Code accounts</span></a><a href="https://vishvakarma.theyashsawarkar.dev/" class="">vishvakarma <span>skills for every AI agent</span></a><a href="https://sutradhar.theyashsawarkar.dev/" class="">sutradhar <span>browser hands for AI agents</span></a><a href="https://pranali.theyashsawarkar.dev/" class="">pranali <span>one pipe from agents to tools</span></a><a href="https://ekatva.theyashsawarkar.dev/" class="">ekatva <span>phone and laptop, linked</span></a><a href="https://vagdevi.theyashsawarkar.dev/" class="">vagdevi <span>book reader for Android</span></a><a href="https://varna.theyashsawarkar.dev/" class="">varna <span>theme engine</span></a><a href="https://vinyasa.theyashsawarkar.dev/" class="">vinyasa <span>settings</span></a><a href="https://vyakarana.theyashsawarkar.dev/" class="">vyakarana <span>key grammar</span></a></div></div><div class=""><h4>Vyom</h4><div class="list"><a href="https://vyom.theyashsawarkar.dev/" class="me" aria-current="page">vyom <span>panels runtime</span></a></div></div><div class="g2"><h4>Vyom tools</h4><div class="list"><a href="https://dvara.theyashsawarkar.dev/" class="">dvara <span>apps</span></a><a href="https://ganit.theyashsawarkar.dev/" class="">ganit <span>calculator</span></a><a href="https://smriti.theyashsawarkar.dev/" class="">smriti <span>clipboard</span></a><a href="https://bhava.theyashsawarkar.dev/" class="">bhava <span>emoji</span></a><a href="https://tarang.theyashsawarkar.dev/" class="">tarang <span>Wi‑Fi</span></a><a href="https://setu.theyashsawarkar.dev/" class="">setu <span>Bluetooth</span></a><a href="https://doot.theyashsawarkar.dev/" class="">doot <span>phone</span></a><a href="https://patra.theyashsawarkar.dev/" class="">patra <span>Docker</span></a><a href="https://akashvani.theyashsawarkar.dev/" class="">akashvani <span>notifications</span></a><a href="https://raga.theyashsawarkar.dev/" class="">raga <span>YouTube</span></a><a href="https://mudra.theyashsawarkar.dev/" class="">mudra <span>keybindings</span></a><a href="https://urja.theyashsawarkar.dev/" class="">urja <span>battery</span></a><a href="https://vishram.theyashsawarkar.dev/" class="">vishram <span>power menu</span></a><a href="https://kendra.theyashsawarkar.dev/" class="">kendra <span>quick settings</span></a><a href="https://darpana.theyashsawarkar.dev/" class="">darpana <span>phone, mirrored</span></a></div></div></div>
-<div class="bottom"><span>vyom is free software under the MIT license.</span><a href="https://github.com/Theyashsawarkar/vyom">Source</a><a href="https://github.com/Theyashsawarkar/vyom/issues">Report a problem</a><a href="changelog.html">Changelog</a><span>Part of <a href="https://vayu.theyashsawarkar.dev/">Vayu</a>.</span></div></footer>
-<script>
-document.querySelectorAll('pre.code').forEach(p=>{const b=document.createElement('button');b.className='copy';b.type='button';b.textContent='Copy';
-b.onclick=()=>{navigator.clipboard.writeText(p.querySelector('code').innerText).then(()=>{b.textContent='Copied';b.classList.add('done');setTimeout(()=>{b.textContent='Copy';b.classList.remove('done')},1400)})};p.appendChild(b)});
-const links=[...document.querySelectorAll('.toc a')];if(links.length){const hs=links.map(a=>document.getElementById(a.hash.slice(1))).filter(Boolean);
-const on=()=>{let cur=hs[0];for(const h of hs){if(h.getBoundingClientRect().top<120)cur=h}links.forEach(a=>a.classList.toggle('on',cur&&a.hash==='#'+cur.id))};
-addEventListener('scroll',on,{passive:true});on()}
-</script>
+<footer class="signoff">
+  <p class="sig">— Yash</p>
+  <p class="note">Thanks for looking. vyom is one of the tools I use every day in Vayu, and it's free and open source: use it on its own, or with the whole desktop.</p>
+  <div class="row">
+    <span class="small">© 2026 · <a href="https://theyashsawarkar.dev/">Yash Sawarkar</a> · part of <a href="https://vayu.theyashsawarkar.dev/">Vayu</a> · MIT licence</span>
+    <nav class="links" aria-label="Project">
+      <a class="fl gh" href="https://github.com/Theyashsawarkar/vyom" aria-label="GitHub"><span class="ic"><svg class="" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></span><span class="lb" aria-hidden="true"><span class="t">GitHub</span></span></a>
+      <a class="fl rel" href="https://github.com/Theyashsawarkar/vyom/releases" aria-label="Releases"><span class="ic"><svg class="" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1a1 1 0 0 1 .7.3l7.2 7.2a1 1 0 0 1 0 1.4l-8.1 8.1a1 1 0 0 1-1.4 0l-7.2-7.2a1 1 0 0 1-.3-.7Z"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/></svg></span><span class="lb" aria-hidden="true"><span class="t">Releases</span></span></a>
+      <a class="fl bug" href="https://github.com/Theyashsawarkar/vyom/issues" aria-label="Report a problem"><span class="ic"><svg class="" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6.5V5a4 4 0 0 1 8 0v1.5"/><rect x="6" y="6.5" width="12" height="13" rx="6"/><path d="M12 11v8.5M3 12h3M18 12h3M4 7l2.5 1.5M20 7l-2.5 1.5M4 18l2.5-1.5M20 18l-2.5-1.5"/></svg></span><span class="lb" aria-hidden="true"><span class="t">Report a problem</span></span></a>
+    </nav>
+  </div>
+</footer>
+<nav class="dock" aria-label="Sections">
+  <a class="home" href="index.html#top" aria-label="vyom, to the top"><img src="assets/logo.svg" alt="" width="34" height="34"></a>
+  <div class="tabs">
+    <a href="#tour"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10 9.5v5l4.5-2.5Z" fill="currentColor"/></svg><span class="lb">Tour</span></a>
+    <a href="#features"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.4 5 5.4.6-4 3.7 1.1 5.4L12 15.5l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6Z"/></svg><span class="lb">Features</span></a>
+    <a href="#install"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5"/><path d="M5 20h14"/></svg><span class="lb">Install</span></a>
+    <a href="#docs"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5c3-1.3 6.2-1.3 9.5.8 3.3-2.1 6.5-2.1 9.5-.8v13c-3-1.3-6.2-1.3-9.5.8-3.3-2.1-6.5-2.1-9.5-.8Z"/><path d="M12 6.3v13"/></svg><span class="lb">Docs</span></a>
+    <a href="https://github.com/Theyashsawarkar/vyom"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg><span class="lb">GitHub</span></a>
+  </div>
+</nav>
 </body>
 </html>

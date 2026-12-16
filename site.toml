@@ -9,3 +9,22 @@ logo = "assets/logo.svg"
 shloka = "यथाकाशस्थितो नित्यं वायुः सर्वत्रगो महान् ।\nतथा सर्वाणि भूतानि मत्स्थानीत्युपधारय ॥"
 shloka_meaning = "As the great wind, moving everywhere, always rests in the sky, so all things rest in me."
 shloka_source = "Bhagavad Gītā 9.6"
+
+# the home page (scripts/build-site.py): the pitch and three ideas
+lead = "Panels that open instantly, and look the part."
+more = "Vyom replaces wofi in Vayu. Instead of scripts piping text rows into a generic list, each job is a tool: a small plugin with real layouts, live data, previews, toggles and a key for everything. Vyom is what they run in, so every tool opens instantly and looks the same."
+
+[[ideas]]
+title = "One resident process"
+text = "Every panel opens instantly."
+icon = "bolt"
+
+[[ideas]]
+title = "Real layouts, live data"
+text = "Not a list of text rows: each tool draws what it needs."
+icon = "live"
+
+[[ideas]]
+title = "Each tool its own project"
+text = "Install only the ones you want."
+icon = "layers"

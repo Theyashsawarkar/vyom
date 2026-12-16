@@ -1,6 +1,6 @@
 # 17. Panels belong to a workspace and a slot
 
-**Status:** Accepted (changes ADR 3's "exclusive keyboard")  
+**Status:** Superseded by ADR 18 (panels are windows: sway keeps each on its workspace); slots and clear_of placement remain  
 **Date:** 2026-11-28
 
 ## Context
