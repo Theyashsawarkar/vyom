@@ -29,3 +29,43 @@ icon = "live"
 title = "Each tool its own project"
 text = "Install only the ones you want."
 icon = "layers"
+
+# the tour on the home page (made by ~/dotfiles/tour: make.sh vyom /home/yash/.cache/vayu-tours/wt-pub/vyom); times in seconds
+[tour]
+len = 38
+label = "A 38 second tour of vyom: apps, a key away, sums as you type, everything you copied, emoji, by name, every key, findable"
+
+[[tour.chapters]]
+t = 0
+name = "vyom"
+keys = []
+
+[[tour.chapters]]
+t = 7.0
+name = "Apps, a key away"
+keys = ["Super", "D"]
+
+[[tour.chapters]]
+t = 12.6
+name = "Sums as you type"
+keys = ["Super", "C"]
+
+[[tour.chapters]]
+t = 18.0
+name = "Everything you copied"
+keys = ["Super", "M"]
+
+[[tour.chapters]]
+t = 22.8
+name = "Emoji, by name"
+keys = ["Super", "."]
+
+[[tour.chapters]]
+t = 27.2
+name = "Every key, findable"
+keys = ["Super", "Shift", "/"]
+
+[[tour.chapters]]
+t = 33.6
+name = "Install"
+keys = []
