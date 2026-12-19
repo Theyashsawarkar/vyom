@@ -1,4 +1,4 @@
-"""The window every plugin shows in: a centered layer-shell panel with a
+"""The window every plugin shows in: a floating window (ADR 18) with a
 search bar (mode pill, query, an optional widget), a list or grid of
 results, an optional preview pane, and a footer of key hints.
 
@@ -38,7 +38,6 @@ log = logging.getLogger("vyom")
 
 RELEASE_AFTER = 600   # seconds a rarely used hidden panel keeps its surface (ADR 11)
 FULL_GAP = 14   # fullscreen: the gap left at each edge of the screen, in pixels
-KEY_MODES = {"exclusive": LayerShell.KeyboardMode.EXCLUSIVE, "none": LayerShell.KeyboardMode.NONE}
 
 MODS = {"shift": Gdk.ModifierType.SHIFT_MASK, "ctrl": Gdk.ModifierType.CONTROL_MASK,
         "alt": Gdk.ModifierType.ALT_MASK}
@@ -247,30 +246,29 @@ class Panel(Gtk.ApplicationWindow):
         self.app, self.plugin = app, plugin
         plugin.panel = self
         self.add_css_class("vyom")
-        LayerShell.init_for_window(self)
-        LayerShell.set_namespace(self, "vyom")
-        LayerShell.set_layer(self, LayerShell.Layer.OVERLAY)
-        # Keys (ADR 17): exclusive for the panel with the keyboard (sway
-        # gives it the keyboard), none for other panels shown (a click on
-        # one gives it the keyboard: app.panel_pressed).
-        LayerShell.set_keyboard_mode(self, LayerShell.KeyboardMode.NONE)
-        self.keys = "none"
-        self.parked = False      # hidden but open: its workspace is away or a panel covers it
-        self.output = None       # the Gdk.Monitor it shows on (None: the compositor picks)
-        # Centered, unless the tool anchors itself (kendra: top right, under
-        # the bar) or the config gives a distance from the top.
-        edges = {"top": LayerShell.Edge.TOP, "right": LayerShell.Edge.RIGHT,
-                 "bottom": LayerShell.Edge.BOTTOM, "left": LayerShell.Edge.LEFT}
+        # A window like any other (ADR 18): it stays on the workspace it
+        # opened on, moves and goes to another workspace as windows do, and
+        # takes the keyboard as windows do. No title bar (the panel is its
+        # own glass); a fixed size, so a tiling compositor floats it (sway
+        # does) and centres it. The app_id is Vyom's (dev.vayu.Vyom), the
+        # title "Vyom <Tool>", for compositor rules.
+        self.set_decorated(False)
+        self.set_resizable(False)
+        self.parked = False      # open, but its workspace is off screen (the tool was told: parked())
+        self.warming = False
+        self.con_id = None       # sway's id for this window while it's mapped (app.on_window)
+        # Opens centred, unless the tool anchors itself (kendra: top right,
+        # under the bar) or the config gives a distance from the top: then
+        # Vyom moves it there as it maps (app.place_new). After that it's
+        # yours to move.
         anchor = list(getattr(plugin, "anchor", ()) or ())
         margins = dict(getattr(plugin, "margins", {}) or {})
         if plugin.conf.get("top") is not None:
             anchor.append("top")
             margins["top"] = plugin.conf["top"]
         self.anchored = bool(anchor)
-        self.edges, self.home_anchor, self.home_margins = edges, anchor, margins
+        self.home_anchor, self.home_margins = anchor, margins
         self.full = False
-        self.clear = None        # (x, y|None, width): moved and maybe narrowed to clear an edge panel (ADR 17)
-        self.place()
 
         self.items = []        # selectable (Row, widget) in order
         self.sel = -1
@@ -356,12 +354,8 @@ class Panel(Gtk.ApplicationWindow):
         keys.connect("key-pressed", self.on_key)
         self.add_controller(keys)
         self.connect("close-request", lambda *_: (self.close_me(), True)[1])
-        # Who has the keyboard (ADR 17): a click on this panel takes it,
-        # losing it may mean a window was clicked.
-        press = Gtk.GestureClick(button=0)
-        press.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
-        press.connect("pressed", lambda *_: hasattr(app, "panel_pressed") and app.panel_pressed(self))
-        self.add_controller(press)
+        # The panel with the keyboard is the lit glass; a transient picker
+        # closes when it loses it (app.panel_active).
         self.connect("notify::is-active", lambda *_: hasattr(app, "panel_active") and app.panel_active(self))
 
         # The pointer says what's clickable: a hand over buttons, switches,
@@ -397,43 +391,31 @@ class Panel(Gtk.ApplicationWindow):
             self.set_cursor_from_name(name)
 
     # ---------------------------------------------------------- fullscreen
-    def place(self):
-        """Anchors and margins: the tool's own place, or, fullscreen, every
-        edge a small gap from the screen's (the corners stay round)."""
-        for e in self.edges.values():
-            LayerShell.set_anchor(self, e, False)
-            LayerShell.set_margin(self, e, 0)
-        if self.full:
-            for e in self.edges.values():
-                LayerShell.set_anchor(self, e, True)
-                LayerShell.set_margin(self, e, FULL_GAP)
-            return
-        if self.clear is not None:
-            x, y, _w = self.clear
-            LayerShell.set_anchor(self, self.edges["left"], True)
-            LayerShell.set_margin(self, self.edges["left"], int(x))
-            if y is not None:
-                LayerShell.set_anchor(self, self.edges["top"], True)
-                LayerShell.set_margin(self, self.edges["top"], int(y))
-            return
-        for e in self.home_anchor:
-            LayerShell.set_anchor(self, self.edges[e], True)
-        for e, px in self.home_margins.items():
-            LayerShell.set_margin(self, self.edges[e], int(px))
+    def full_size(self):
+        """Fullscreen's size: the workspace's usable area (the screen less
+        the bar) less FULL_GAP at each edge, so the corners stay round."""
+        w, h = (self.app.workspace_size() if hasattr(self.app, "workspace_size") else None) or (0, 0)
+        if w <= 0 or h <= 0:
+            surface = self.get_surface()
+            display = Gdk.Display.get_default()
+            mon = display.get_monitor_at_surface(surface) if surface is not None else None
+            if mon is None:
+                mons = display.get_monitors()
+                mon = mons.get_item(0) if mons.get_n_items() else None
+            if mon is None:
+                return None
+            g = mon.get_geometry()
+            w, h = g.width, g.height
+        return max(200, w - 2 * FULL_GAP), max(200, h - 2 * FULL_GAP)
 
-    def set_clear(self, clear):
-        """Moves it (and narrows it, if it must) so an edge panel beside it
-        never covers it: (x, y|None, width) from places.clear_of, None back
-        to its own place and size. Instant: one commit, no animation."""
-        if clear == self.clear:
+    def set_width(self, width):
+        """Its own width, or narrower to fit beside an anchored panel
+        (app.fit_beside). Only while it's closed: an open window is yours."""
+        if self.get_visible() or self.full:
             return
-        old_w = self.clear[2] if self.clear else self.base_width
-        self.clear = clear
-        new_w = clear[2] if clear else self.base_width
-        if new_w != old_w:
-            self.root.set_size_request(new_w, -1)
+        if width != self.root.get_size_request()[0]:
+            self.root.set_size_request(width, -1)
             self.set_default_size(1, 1)      # let the window shrink to it
-        self.place()
 
     def natural_size(self):
         """(w, h) on screen, or what it will be before it first shows."""
@@ -445,15 +427,24 @@ class Panel(Gtk.ApplicationWindow):
         return w, child.measure(Gtk.Orientation.VERTICAL, w)[1]
 
     def set_full(self, on, save=True):
+        """F11: as big as the workspace, a small gap from each edge; again:
+        back to its own size. A window you moved goes back where it was."""
         if on == self.full:
             return
         self.full = on
-        self.place()
         if on:
+            size = self.full_size()
+            if size is None:
+                self.full = False
+                return
+            self.root.set_size_request(*size)
             self.root.add_css_class("full")
         else:
+            self.root.set_size_request(self.base_width, -1)
             self.root.remove_css_class("full")
             self.set_default_size(1, 1)   # back to its own size
+        if self.get_visible() and hasattr(self.app, "fullscreen_moved"):
+            self.app.fullscreen_moved(self)
         if save:
             state = util.load_state("vyom-fullscreen", {})
             state[self.plugin.name] = on
@@ -705,82 +696,13 @@ class Panel(Gtk.ApplicationWindow):
         if child is not None:
             holder.remove(child)
 
-    # ------------------------------------------------------- keys, places
+    # ------------------------------------------------------ open and closed
     def close_me(self):
         """Closes this panel only (Esc, a tool's close()): app.close_panel."""
         if hasattr(self.app, "close_panel"):
             self.app.close_panel(self.plugin.name)
         else:
             self.hide_panel()
-
-    def set_keys(self, mode):
-        """exclusive (it has the keyboard: sway hands it over and keeps it
-        there) or none (shown without it: a click on it asks Vyom for it,
-        app.panel_pressed). Not on demand: sway (1.12) hands an on-demand
-        surface the keyboard as it maps and takes it back at its next
-        layout, and on an empty workspace leaves it there."""
-        if mode != self.keys:
-            log.debug("%s: keys %s", self.plugin.name, mode)
-            self.keys = mode
-            LayerShell.set_keyboard_mode(self, KEY_MODES[mode])
-            self._settle_after()
-
-    def _settle_after(self):
-        """A change sway sees with the next frame (keyboard mode, layer):
-        its focus notices until shortly after are Vyom's own (app.settle_after)."""
-        if hasattr(self.app, "settle_after"):
-            self.app.settle_after(self)
-        elif hasattr(self.app, "settle"):
-            self.app.settle()
-
-    def raise_up(self):
-        """Draws it above the other panels. Sway stacks layer surfaces in
-        the order it got them (or moved them to a layer), not the order
-        they show or take the keyboard; a surface moved to another layer
-        goes on top of it. So: the top layer for one frame, then back to
-        the overlay, on top. Only when another panel shows (app.apply)."""
-        if getattr(self, "warming", False):
-            return
-        log.debug("%s: raise (top layer)", self.plugin.name)
-        LayerShell.set_layer(self, LayerShell.Layer.TOP)
-        self._settle_after()
-        self.raising = True
-
-        def back(*_):
-            if getattr(self, "raising", False):
-                self.raising = False
-                log.debug("%s: raise (back to overlay)", self.plugin.name)
-                LayerShell.set_layer(self, LayerShell.Layer.OVERLAY)
-                self._settle_after()
-            return False
-        def hook():
-            clock = self.get_frame_clock() if self.get_visible() else None
-            if clock is None:
-                return back()
-            def painted(c, *_):
-                c.disconnect(hid)
-                GLib.idle_add(back)
-            hid = clock.connect("after-paint", painted)
-            self.queue_draw()
-            return False
-        if self.get_visible():
-            GLib.idle_add(hook, priority=GLib.PRIORITY_HIGH)
-        else:
-            self.connect_after_map_once(hook)
-
-    def connect_after_map_once(self, fn):
-        hid = [0]
-        def mapped(*_):
-            self.disconnect(hid[0])
-            GLib.idle_add(fn, priority=GLib.PRIORITY_HIGH)
-        hid[0] = self.connect("map", mapped)
-
-    def set_output(self, monitor):
-        """Shows on that monitor (its workspace's output; ADR 17). A panel
-        already showing moves there (gtk4-layer-shell maps it anew)."""
-        if monitor is not self.output:
-            self.output = monitor
-            LayerShell.set_monitor(self, monitor)
 
     def set_lit(self, on, others=False):
         """The panel with the keyboard is the lit glass (a step brighter
@@ -793,33 +715,23 @@ class Panel(Gtk.ApplicationWindow):
                 self.root.remove_css_class(cls)
 
     def park(self):
-        """Hides it but keeps it open, exactly as it is (its workspace was
-        left, or a panel took its slot): no closed(), the tool's parked()."""
-        self.end_warm_up()
-        if not self.get_visible():
+        """Its workspace went off screen (you switched away): the window
+        stays where it is, open, and the tool is told (parked()) so it can
+        pause what only matters on screen (scans, fast readings)."""
+        if self.parked or not self.get_visible() or self.warming:
             return
         self.parked = True
-        self.hide()
         try:
             self.plugin.parked()
         except Exception:
             log.exception("%s: parked() failed", self.plugin.name)
-        self.release_soon()
 
-    def unpark(self, keys="exclusive"):
-        """Shows a parked panel again as it was: no opened(), the tool's
-        unparked()."""
-        if self.release_id:
-            GLib.source_remove(self.release_id)
-            self.release_id = 0
+    def unpark(self):
+        """Its workspace is on screen again: the tool's unparked(), and a
+        list's live refresh runs again."""
         if not self.parked:
-            if not self.get_visible():
-                self.show_panel(self.app.last_args.get(self.plugin.name, []) if hasattr(self.app, "last_args") else [],
-                                keys=keys)
             return
         self.parked = False
-        self.set_keys(keys)
-        self.present()
         try:
             self.plugin.unparked()
         except Exception:
@@ -829,13 +741,11 @@ class Panel(Gtk.ApplicationWindow):
                 and self.live_id is None:
             self.live_id = GLib.timeout_add_seconds(live_every, self._live_tick)
 
-    def show_panel(self, args, keys="exclusive"):
+    def show_panel(self, args, **_old):
         if self.release_id:   # opened again before it let go of its surface
             GLib.source_remove(self.release_id)
             self.release_id = 0
         self.parked = False
-        if not getattr(self, "warming", False):
-            self.set_keys(keys)
         self.set_full(bool(util.load_state("vyom-fullscreen", {}).get(self.plugin.name)), save=False)
         self.set_preview(bool(util.load_state("vyom-preview", {}).get(self.plugin.name, True)), save=False)
         self.plugin.opened(args)
@@ -859,7 +769,7 @@ class Panel(Gtk.ApplicationWindow):
             if self.modal is not None:
                 self.set_status("")
                 self.modal.opened()
-            self.present()
+            self.present_or_warm()
             return
         if not self.plugin.keep_query:
             self.entry.set_text("")
@@ -869,24 +779,37 @@ class Panel(Gtk.ApplicationWindow):
         self.vim.draw()
         if self.modal is not None:
             self.modal.opened()
-        self.present()
+        self.present_or_warm()
         self.entry.grab_focus()
         self.refresh_now()
         if self.plugin.live and self.live_id is None:
             self.live_id = GLib.timeout_add_seconds(self.plugin.live, self._live_tick)
 
+    def present_or_warm(self):
+        """Shows the window; during a warm-up, the hidden host shows its
+        contents instead (warm_up)."""
+        if self.warming:
+            WarmHost.get(self.app).hold(self)
+        else:
+            self.present()
+
+    def is_open(self):
+        """Open as a window (on any workspace), not a warm-up."""
+        return self.get_visible() and not self.warming
+
     def _live_tick(self):
-        if not self.get_visible():
+        if self.warming or not self.get_visible():
             self.live_id = None
             return False
         self.refresh_now(keep_selection=True)
         return True
 
     def hide_panel(self):
-        """Closes it: hidden (or parked) -> closed, the tool's closed()."""
+        """Closes it: hidden -> closed, the tool's closed()."""
         self.end_warm_up()
-        was_open = self.get_visible() or self.parked
+        was_open = self.get_visible()
         self.parked = False
+        self.con_id = None
         if self.get_visible():
             self.hide()
         if was_open:
@@ -920,7 +843,7 @@ class Panel(Gtk.ApplicationWindow):
 
     def _release(self):
         self.release_id = 0
-        if self.get_visible() or getattr(self, "warming", False) or self.app.panels.get(self.plugin.name) is not self:
+        if self.get_visible() or self.warming or self.app.panels.get(self.plugin.name) is not self:
             return False
         if self.app.keeps(self.plugin.name):   # opened often since it hid
             return False
@@ -931,45 +854,40 @@ class Panel(Gtk.ApplicationWindow):
         return False
 
     def warm_up(self):
-        """Shows this panel once where it can't be seen or used, then hides
-        it after its first frame: off the screen (anchored top-left with
-        large negative margins, so neither it nor the compositor's blur and
-        shadow are drawn), on the bottom layer, taking no keys. GTK does
+        """Draws this panel's contents once where nothing can be seen or
+        used, so its first real opening is as quick as the next. GTK does
         most of its one-time work (renderer pipelines, glyph and icon
-        textures, styles) on a window's first frame, not when it's built:
-        0.6 s the first Super+d used to wait for. The namespace stays
-        "vyom": changing it rebuilds the surface, losing the warm-up."""
+        textures, styles) on the first frame something is drawn, not when
+        it's built: 0.6 s the first Super+d used to wait for. A panel is a
+        window (ADR 18) and a window can't show off screen, so its contents
+        are lent for one frame to the warm host, a layer surface far off
+        the screen on the bottom layer that takes no keys; the renderer's
+        caches are shared by every surface, so the panel gains them all."""
+        if self.get_visible():
+            return
         self.warming = True
-        self.set_full(bool(util.load_state("vyom-fullscreen", {}).get(self.plugin.name)), save=False)
-        for e in self.edges.values():
-            LayerShell.set_anchor(self, e, False)
-            LayerShell.set_margin(self, e, 0)
-        for e in ("top", "left"):
-            LayerShell.set_anchor(self, self.edges[e], True)
-            LayerShell.set_margin(self, self.edges[e], -20000)
-        LayerShell.set_layer(self, LayerShell.Layer.BACKGROUND)
-        LayerShell.set_keyboard_mode(self, LayerShell.KeyboardMode.NONE)
-        self.keys = "none"
         self.show_panel([])
-        clock = self.get_frame_clock()
+        if not self.warming:
+            return
+        host = WarmHost.get(self.app)
+        clock = host.get_frame_clock()
         if clock is None:
             self.end_warm_up()
             return
+
         def painted(c, *_):
             c.disconnect(hid)
             GLib.idle_add(lambda: (self.end_warm_up(), False)[1])
         hid = clock.connect("after-paint", painted)
+        host.queue_draw()
         GLib.timeout_add(3000, lambda: (self.end_warm_up(), False)[1])  # no frame came
 
     def end_warm_up(self):
-        if not getattr(self, "warming", False):
+        if not self.warming:
             return
         self.warming = False
-        if self.get_visible():
-            self.hide()
-            self.plugin.closed()
-        LayerShell.set_layer(self, LayerShell.Layer.OVERLAY)
-        self.place()   # keys stay none: each opening sets them (ADR 17)
+        WarmHost.get(self.app).give_back(self)
+        self.plugin.closed()
         # The warm-up's panel is the launcher: it keeps its surface
         # (app.keeps), so every opening, the first too, reuses it.
         self.release_soon()
@@ -1320,3 +1238,55 @@ class Panel(Gtk.ApplicationWindow):
                         self.set_status("")
                     return False
                 self.status_clear = GLib.timeout_add(int(clear_after * 1000), clear)
+
+
+class WarmHost(Gtk.Window):
+    """The warm-up's surface (Panel.warm_up): one layer surface, off the
+    screen (anchored top-left with large negative margins, so neither it
+    nor a compositor's blur and shadow are drawn), on the bottom layer,
+    taking no keys and shown only while it holds a panel's contents for a
+    frame. Not a panel: panels are windows (ADR 18)."""
+    _one = None
+
+    @classmethod
+    def get(cls, app):
+        if cls._one is None:
+            cls._one = cls(app)
+        return cls._one
+
+    def __init__(self, app):
+        super().__init__(application=app, title="Vyom warm-up")
+        self.add_css_class("vyom")
+        self.lent = None
+        if LayerShell.is_supported():
+            LayerShell.init_for_window(self)
+            LayerShell.set_namespace(self, "vyom-warm")
+            LayerShell.set_layer(self, LayerShell.Layer.BACKGROUND)
+            LayerShell.set_keyboard_mode(self, LayerShell.KeyboardMode.NONE)
+            for e in (LayerShell.Edge.TOP, LayerShell.Edge.LEFT):
+                LayerShell.set_anchor(self, e, True)
+                LayerShell.set_margin(self, e, -20000)
+            self.usable = True
+        else:   # no layer shell: a window would show, so no warm-up
+            self.usable = False
+
+    def hold(self, panel):
+        if not self.usable:
+            panel.warming = False
+            panel.plugin.closed()
+            return
+        self.give_back(None)
+        child = panel.get_child()
+        panel.set_child(None)
+        self.lent = (panel, child)
+        self.set_child(child)
+        self.present()
+
+    def give_back(self, panel):
+        if self.lent is None or (panel is not None and self.lent[0] is not panel):
+            return
+        owner, child = self.lent
+        self.lent = None
+        self.hide()
+        self.set_child(None)
+        owner.set_child(child)

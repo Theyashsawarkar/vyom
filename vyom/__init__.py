@@ -2,7 +2,7 @@
 
     from vyom import Plugin, Row, Section, Hint, util, ui
 """
-VERSION = "0.14.1"
+VERSION = "0.15.0"
 
 from .plugin import Hint, Plugin, Row, Section  # noqa: E402,F401
 

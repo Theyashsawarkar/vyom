@@ -1,10 +1,14 @@
-"""Sway's workspaces, followed in-process over its IPC socket ($SWAYSOCK,
-i3's protocol): one connection subscribed to workspace, output and shutdown
-events, read by a GLib fd watch. Nothing polls: Vyom wakes only when sway
-says something changed, and then asks for the workspace list once (ADR 17).
+"""Sway, followed in-process over its IPC socket ($SWAYSOCK, i3's
+protocol): one connection subscribed to workspace, output, window and
+shutdown events, read by a GLib fd watch. Nothing polls: Vyom wakes only
+when sway says something changed (ADR 17, ADR 18).
 
-Without sway (another compositor, no socket) nothing happens and panels
-behave as if there were one workspace."""
+Panels are ordinary windows (ADR 18), so sway keeps each on its workspace
+and lets you move it; Vyom only tells sway where a panel it just opened
+goes (`command`) and asks where its windows are (`tree`, `windows`).
+
+Without sway (another compositor, no socket) nothing happens: panels are
+windows the compositor places itself."""
 import glob
 import json
 import logging
@@ -16,9 +20,9 @@ log = logging.getLogger("vyom")
 
 MAGIC = b"i3-ipc"
 HEADER = struct.Struct("=6sII")   # magic, payload length, type (native byte order)
-GET_WORKSPACES, SUBSCRIBE = 1, 2
+RUN_COMMAND, GET_WORKSPACES, SUBSCRIBE, GET_TREE = 0, 1, 2, 4
 EVENT = 0x80000000
-EV_WORKSPACE, EV_OUTPUT, EV_SHUTDOWN = EVENT | 0, EVENT | 1, EVENT | 6
+EV_WORKSPACE, EV_OUTPUT, EV_WINDOW, EV_SHUTDOWN = EVENT | 0, EVENT | 1, EVENT | 3, EVENT | 6
 # Workspace changes that can move panels (not "urgent": a window's hint).
 WORKSPACE_CHANGES = {"focus", "init", "empty", "move", "rename", "reload"}
 
@@ -81,12 +85,91 @@ def socket_path(env=os.environ):
     return alive[0] if len(alive) == 1 else None
 
 
+def request(kind, payload=b"", path=None, timeout=0.5):
+    """One request on its own short connection, answered synchronously
+    (a millisecond or two): the reply's JSON, or None without sway."""
+    path = path or socket_path()
+    if not path:
+        return None
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM | socket.SOCK_CLOEXEC) as s:
+            s.settimeout(timeout)
+            s.connect(path)
+            s.sendall(pack(kind, payload))
+            buf = b""
+            while True:
+                msgs, _rest = unpack(buf)
+                for k, body in msgs:
+                    if k == kind:
+                        return json.loads(body or b"null")
+                data = s.recv(1 << 20)
+                if not data:
+                    return None
+                buf += data
+    except (OSError, ValueError) as e:
+        log.debug("sway IPC request %d: %s", kind, e)
+        return None
+
+
+def command(cmd, path=None):
+    """Runs a sway command: True when every part succeeded."""
+    reply = request(RUN_COMMAND, cmd, path)
+    ok = isinstance(reply, list) and all(r.get("success") for r in reply)
+    if reply is not None and not ok:
+        log.debug("sway: %r -> %s", cmd, reply)
+    return ok
+
+
+def quote(text):
+    """A sway criteria / argument string, double-quoted."""
+    return '"' + str(text).replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def windows(tree, pid):
+    """Every window of process `pid` in a GET_TREE reply: [(con, workspace)],
+    workspace being the workspace node it's on (None: the scratchpad)."""
+    out = []
+
+    def walk(node, ws):
+        if node.get("type") == "workspace":
+            ws = None if node.get("name") == "__i3_scratch" else node
+        if node.get("pid") == pid and node.get("type") in ("con", "floating_con") and not node.get("nodes"):
+            out.append((node, ws))
+        for child in (node.get("nodes") or []) + (node.get("floating_nodes") or []):
+            walk(child, ws)
+    if tree:
+        walk(tree, None)
+    return out
+
+
+def focused_workspace(tree):
+    """The name of the workspace that has the focus, from a GET_TREE reply."""
+    found = [None]
+
+    def walk(node, ws):
+        if node.get("type") == "workspace":
+            ws = node.get("name")
+        if node.get("focused"):
+            found[0] = ws if node.get("type") != "workspace" else node.get("name")
+            return True
+        return any(walk(c, ws) for c in (node.get("nodes") or []) + (node.get("floating_nodes") or []))
+    if tree:
+        walk(tree, None)
+    return found[0]
+
+
 class Watch:
     """Calls on_workspaces(focused, visible, ids) at start and after every
-    change sway reports. stop() (or sway's shutdown) closes the socket."""
+    change sway reports, on_window(change, container) for each window event
+    of this process's own windows (a panel mapped, moved, focused), and
+    on_reload() after sway reloads its config. stop() (or sway's shutdown)
+    closes the socket."""
 
-    def __init__(self, on_workspaces, path=None):
+    def __init__(self, on_workspaces, path=None, on_window=None, on_reload=None):
         self.on_workspaces = on_workspaces
+        self.on_window = on_window
+        self.on_reload = on_reload
+        self.pid = os.getpid()
         self.path = path or socket_path()
         self.sock = None
         self.src = 0
@@ -102,7 +185,7 @@ class Watch:
         try:
             s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM | socket.SOCK_CLOEXEC)
             s.connect(self.path)
-            s.sendall(pack(SUBSCRIBE, json.dumps(["workspace", "output", "shutdown"])) + pack(GET_WORKSPACES))
+            s.sendall(pack(SUBSCRIBE, json.dumps(["workspace", "output", "window", "shutdown"])) + pack(GET_WORKSPACES))
             s.setblocking(False)
         except OSError as e:
             log.warning("sway IPC (%s): %s; panels don't follow workspaces", self.path, e)
@@ -191,6 +274,19 @@ class Watch:
                 self._tell(cur["name"], visible, ids)
             if change in WORKSPACE_CHANGES:
                 self._ask()
+            if change == "reload" and self.on_reload is not None:
+                try:
+                    self.on_reload()
+                except Exception:
+                    log.exception("after sway's reload")
+        elif kind == EV_WINDOW:
+            con = (body or {}).get("container") or {}
+            log.debug("sway: window %s %s (pid %s)", (body or {}).get("change"), con.get("name"), con.get("pid"))
+            if self.on_window is not None and con.get("pid") == self.pid:
+                try:
+                    self.on_window((body or {}).get("change"), con)
+                except Exception:   # a bug in Vyom's handler must not stop the watch
+                    log.exception("following sway's windows")
         elif kind == EV_OUTPUT:
             self._ask()
         elif kind == EV_SHUTDOWN:

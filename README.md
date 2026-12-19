@@ -26,7 +26,7 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-f5e0dc"></a>
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-a6e3a1">
   <img alt="GTK 4" src="https://img.shields.io/badge/GTK-4-89b4fa">
-  <img alt="Wayland" src="https://img.shields.io/badge/wayland-layer--shell-94e2d5">
+  <img alt="Wayland" src="https://img.shields.io/badge/wayland-windows-94e2d5">
 </p>
 
 <p align="center">
@@ -52,7 +52,7 @@ every tool opens instantly and looks the same.
 - [The tools](#the-tools)
 - [Install](#install)
 - [Usage](#usage)
-- [Several panels, per workspace](#several-panels-per-workspace)
+- [Panels are windows](#panels-are-windows)
 - [Configuration](#configuration)
 - [Writing a tool](#writing-a-tool)
 - [Troubleshooting](#troubleshooting)
@@ -82,9 +82,11 @@ every tool opens instantly and looks the same.
 
 ## Install
 
-Requirements: Python 3.11+, PyGObject (with pycairo, for tools that draw), GTK 4, [gtk4-layer-shell](https://github.com/wmww/gtk4-layer-shell),
-a compositor with the layer-shell protocol (sway, Hyprland, river, Wayfire,
-labwc…), and a [Nerd Font](https://www.nerdfonts.com) for the icons.
+Requirements: Python 3.11+, PyGObject (with pycairo, for tools that draw), GTK 4, [gtk4-layer-shell](https://github.com/wmww/gtk4-layer-shell)
+(for the volume/brightness OSD and notification toasts; panels are ordinary
+windows), a Wayland compositor (sway is followed over its IPC; Hyprland,
+river, Wayfire, labwc… place the windows themselves), and a
+[Nerd Font](https://www.nerdfonts.com) for the icons.
 
 ```sh
 # Arch
@@ -104,17 +106,15 @@ In your compositor (sway shown):
 exec vyom daemon                      # start it in the background at login
 bindsym $mod+d exec vyom dvara        # each tool on its own key; again closes it
 bindsym $mod+c exec vyom ganit
-layer_effects "vyom" {                # SwayFX: blurred glass behind every panel
-    blur enable
-    corner_radius 20
-    shadows enable
-}
+# SwayFX: blurred glass behind every panel (they're windows, app_id dev.vayu.Vyom)
+for_window [app_id="^dev\.vayu\.Vyom$"] blur enable, corner_radius 28, shadows enable
 ```
 
 ## Usage
 
 ```
 vyom <tool> [args]        open a tool on this workspace (e.g. vyom tarang, vyom raga video); again closes it
+                          (open on another workspace: it comes here, as it is)
 vyom dmenu [-p PROMPT] [--markup] < lines
                           pick one line: printed on stdout, exit 1 on Esc (like wofi --dmenu)
 vyom list                 installed tools, and why one is skipped
@@ -191,44 +191,36 @@ but never use its letter for something else: `Space` palette, `?` keys,
 `,` settings, `k` ask AI. A tool's own groups use the other letters
 (b c h i j l n p v w x z).
 
-## Several panels, per workspace
+## Panels are windows
 
-Panels behave like windows that know their place (ADR 17):
+Every panel is an ordinary window (ADR 18): floating, no title bar, the
+panel's own glass.
 
-- **A panel belongs to the workspace it opened on.** Switch away and it hides,
-  with everything in it kept: what you typed, the selection, the scroll, the
-  page you were on. Come back and it's there as you left it. Each workspace
-  has its own panels; move a workspace to another monitor and its panels go
-  with it. Vyom follows sway's IPC events for this (nothing polls); on other
-  compositors panels behave as if there were one workspace.
-- **Several open at once, by place.** Each panel has a slot: the centre (the
-  launcher, calculator, clipboard, Wi-Fi…) or the corner or edge it's anchored
-  to (quick settings: top right, under the bar). Panels in different slots
-  stay open side by side: pick an app in the launcher, click the quick
-  settings on the bar, and both are open. They never cover each other: the
-  centre panel moves over to clear the corner one (narrower only if the
-  screen leaves no room) and moves back when it closes. Opening a panel whose slot is taken
-  covers the one there, which keeps its state: its key brings it back as it was.
-- **The keyboard is like a window's.** The panel opened last has it; click
-  another panel and that one does, and comes to the top. It's the lit glass;
-  the others are quieter glass, just as readable. Click a window and the keyboard goes to the window;
-  the panels stay open (`Esc` or their key closes them). `Esc` closes only the
-  panel with the keyboard, which then goes back to the one that had it
-  before. A tool's own key (`vyom <tool>`, a bar click) opens or closes only
-  that panel.
+- **A panel stays on the workspace it opened on.** Switch away and it stays
+  there, as it is: what you typed, the selection, the scroll, the page you
+  were on. It never follows you to another workspace or covers the window
+  you went to. Come back and it's where you left it.
+- **Move it like any window.** `$mod`+drag moves it, `$mod+Shift+<n>` sends
+  it to another workspace, and your compositor's other window keys work on
+  it. Vyom places a panel only as it opens (centred; quick settings in its
+  corner under the bar; beside an anchored panel already open, narrower only
+  if the screen leaves no room, never below 640 px) and never moves it after.
+- **Its key opens and closes it.** `vyom <tool>` (or a bar click) opens it on
+  this workspace; again, with the panel focused, closes it. Open behind a
+  window, it comes to the front; open on another workspace, it comes here as
+  it is (a panel is one window, so it can't be in two places).
+- **The keyboard is a window's.** The panel you focused has it and is the lit
+  glass; other panels are quieter glass, just as readable. `Esc` closes the
+  panel with the keyboard.
 - **Pickers don't linger.** `vyom dmenu`'s picker (a script waits for it)
-  closes, answering nothing, when it loses the keyboard, is covered, or you
-  leave its workspace; a panel it covered comes back.
+  closes, answering nothing, when it loses the keyboard.
 
 ```toml
 [plugin.kendra]
-slot = "center"              # the slot it takes: "center", "top-right", "top", "bottom-left"…
-                             # (default: from where the tool anchors itself; only which panels
-                             # share a place changes, not where it's drawn)
+slot = "center"              # where it opens: "center", "top-right", "top", "bottom-left"…
+                             # (default: from where the tool anchors itself)
 [plugin.vishram]
-transient = true             # close when it loses the keyboard or its workspace, like dmenu
-[vyom]
-follow_workspaces = false    # panels ignore workspaces (one set for every workspace)
+transient = true             # close when it loses the keyboard, like dmenu
 ```
 
 ## Configuration
@@ -364,8 +356,8 @@ place while it shows, so it's never cut short. See
 `vyom/plugin.py` for every hook (`tabs` with `self.tab`, `tab_changed`
 and `select_tab`; `header_extra`, `key`, `opened`, `closed`, `live`,
 `anchor`, `slot`, `transient`, `prewarm` to fill caches while Vyom is idle
-after it starts, `parked` / `unparked` when its panel hides and shows again
-without closing: its workspace was left, or another panel took its slot…),
+after it starts, `parked` / `unparked` when its panel's workspace leaves the
+screen and comes back, the window staying open…),
 `vyom/ui.py` for widgets (`warm_icons` for a tool's icons), and any tool repo
 for a worked example. Put it in `~/.local/share/vyom/plugins/hello` (or a
 directory in `$VYOM_PLUGIN_PATH`) and `vyom reload`.
@@ -411,19 +403,20 @@ outside Vyom vendor the keys module with `scripts/vendor-keys.sh <file>`.
   one is skipped (a missing requirement, or a Vyom too old for it).
 - **Something failed.** The daemon logs to the journal: `journalctl --user -u vyom -u vyom-daemon -b`
   (without systemd: `~/.local/state/vyom/daemon.log`); look for a `Traceback`. `vyom quit; vyom <tool>` restarts it.
-- **"Failed to initialize layer surface" / panels open as normal windows.**
+- **"Failed to initialize layer surface" / the OSD or toasts open as windows.**
   gtk4-layer-shell has to load before GTK; `vyom daemon` does this itself
   through `LD_PRELOAD`, so start Vyom with `vyom daemon`, not `python -m vyom.app`.
 - **No blur or rounded corners.** That's the compositor's part: on SwayFX use
-  the `layer_effects "vyom"` block above; Hyprland: `layerrule = blur, vyom`.
+  the `for_window` line above; Hyprland: `windowrulev2 = float, class:^(dev\.vayu\.Vyom)$`.
 - **Icons show as boxes.** Install a [Nerd Font](https://www.nerdfonts.com).
-- **A panel stays when I switch workspaces / opens on the wrong monitor.**
-  Vyom follows sway through `$SWAYSOCK`; the daemon logs `no sway socket` or
-  `sway IPC closed` when it can't. `[vyom] follow_workspaces = false` turns it off.
-- **Two panels overlap.** They don't: a centre panel moves (and on a small
-  screen narrows, down to 640 px) to clear an edge panel beside it. Only on a
-  very small screen can they overlap; the one with the keyboard is drawn on
-  top then (click the other to bring it up).
+- **A panel follows me to another workspace / doesn't float.** A panel is a
+  window and stays where it opened; something sticky would be your
+  compositor's rule (check for `sticky enable` matching `dev.vayu.Vyom`).
+  On sway the daemon logs `no sway socket` when it can't reach sway, and
+  then can't put quick settings in its corner.
+- **Two panels overlap.** A panel opening beside an anchored one moves (and
+  on a small screen narrows, down to 640 px) to clear it. After that they're
+  windows: move them where you like; the focused one is on top.
 
 ## Contributing
 

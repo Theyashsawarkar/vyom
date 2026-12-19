@@ -1,16 +1,30 @@
 # Vyom -- notes for agents
 
-The runtime for Vayu's panels (the wofi replacement). Python + GTK 4 +
-gtk4-layer-shell. Its own repo, pulled into Vayu (github.com/Theyashsawarkar/vayu,
+The runtime for Vayu's panels (the wofi replacement). Python + GTK 4
+(gtk4-layer-shell only for the warm-up host, the OSD and notifications). Its own repo, pulled into Vayu (github.com/Theyashsawarkar/vayu,
 whose CLAUDE.md "Plugins" rules apply). Each tool (dvara, ganit, smriti,
 bhava, tarang, setu, doot, patra, akashvani, raga, mudra, urja, vishram,
 kendra) is a separate repo: never put a tool's code here. Vyom must work
 on any layer-shell compositor without Vayu.
 
+- **A panel is a window and stays on its workspace** (a rule, no
+  exceptions; ADR 18): every panel is an ordinary floating window
+  (undecorated, fixed size, app_id `dev.vayu.Vyom`, title `Vyom <Tool>`)
+  that stays on the workspace it opened on and moves, resizes for F11 and
+  goes to another workspace like any window. Never make a panel a layer
+  surface, sticky, or anything that follows the user to another workspace
+  or hides and re-shows it on a workspace switch: sway keeps it where it
+  is. Vyom only places a panel as it maps (centred, its corner, beside an
+  anchored one) and never moves an open one again; the only thing that
+  moves a panel across workspaces is the user, or its own key pressed on
+  another workspace (it comes there, as it is). Layer surfaces are only
+  for what isn't used: the OSD, notification toasts, the warm-up host.
+  Test it headless: open, switch workspace, check `get_tree`.
 - `bin/vyom` is the launcher: with Vyom running it only sends a D-Bus
   action (org.gtk.Actions on dev.vayu.Vyom: open, dmenu, close, reload,
   quit), no GTK; `vyom daemon` re-execs itself with gtk4-layer-shell in
-  LD_PRELOAD (required before GTK loads) and starts `vyom.app`.
+  LD_PRELOAD (required before GTK loads, for the OSD and toasts) and starts
+  `vyom.app`.
 - `vyom/app.py`: the single-instance Gtk.Application (stays resident),
   plugin loading, the built-in `dmenu` tool. `vyom/panel.py`: the one
   window class every tool shows in. `vyom/plugin.py`: the API (Row,

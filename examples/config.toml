@@ -25,15 +25,14 @@
 # Publish the live system state (ADR 12) for other programs, on D-Bus and
 # in $XDG_RUNTIME_DIR/vayu/state (panels use it either way); false: don't:
 # live = true
-# Panels belong to the workspace they open on (sway; ADR 17): leaving it
-# hides them as they are, coming back shows them again. false: one set of
-# panels for every workspace:
-# follow_workspaces = true
+# Panels are windows (ADR 18): each stays on the workspace it opened on and
+# moves like any window. There's no setting for it: a panel never follows
+# you to another workspace.
 
 # Each tool's own settings live under [plugin.<name>]; its README lists
-# them. Any tool also takes `slot` (where it sits among open panels:
-# "center", "top-right"...; panels in different slots open side by side,
-# one in a taken slot covers the panel there), `transient = true` (close
+# them. Any tool also takes `slot` (where its panel opens: "center",
+# "top-right"...; a centre panel opens beside an anchored one already
+# open), `transient = true` (close
 # when it loses the keyboard, like vyom dmenu) and `keep`. A few examples:
 
 [plugin.dvara]

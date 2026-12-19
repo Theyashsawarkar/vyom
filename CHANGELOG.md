@@ -2,6 +2,17 @@
 
 Newest first. Releases are tags (`vX.Y.Z`).
 
+## v0.15.0 -- 2026-12-19
+
+- **Panels are windows** (ADR 18). Every panel is now an ordinary floating window (no title bar, app_id `dev.vayu.Vyom`, title `Vyom <Tool>`), no longer a layer surface over the whole screen. It **stays on the workspace it opened on**: switch away and it stays there as it is, never following you or covering the window you went to. **Move it like any window**: `$mod`+drag, `$mod+Shift+<n>` to another workspace, your compositor's other window keys. Vyom places a panel only as it opens (centred; quick settings in its corner; beside an anchored panel already open, narrower only when there's no room, never below 640 px) and never moves it after.
+- A tool's key: closed, it opens here; open and focused, it closes; open behind a window, it comes to the front; open on another workspace, it comes here as it is.
+- `Esc` closes the focused panel; the focused panel is the lit glass. `vyom dmenu`'s picker (and any `transient` tool) closes when it loses the keyboard.
+- `Plugin.parked()` / `unparked()` now mean the panel's workspace left the screen and came back; the window stays open.
+- On sway, Vyom adds one runtime rule (`floating enable, border none` for its windows) and adds it again after a config reload. Glass is the compositor's: `for_window [app_id="^dev\.vayu\.Vyom$"] blur enable, corner_radius 28, shadows enable` replaces `layer_effects "vyom"`.
+- The warm-up draws each kept panel's contents once on a hidden layer surface (a window can't be drawn off screen), so GTK's renderer caches are ready before the first opening.
+- Slower to open: a window waits for the compositor's first configure before it can draw. Measured headless, key to first frame: launcher 16-23 -> 29-58 ms, emoji 20 -> 66 ms, clipboard 7 -> 29 ms.
+- Removed: `[vyom] follow_workspaces` (nothing to follow), covering one panel with another in the same slot, `Panel.set_keys` / `raise_up` / `set_output` / `set_clear`, `places.Places` / `Settle` (no tool used them).
+
 ## v0.14.1 -- 2026-12-10
 
 - Fix: the which-key strip (Space, then a group) kept its old height when its rows changed, so new rows ran out of the box and over the footer. It's measured again on every redraw.

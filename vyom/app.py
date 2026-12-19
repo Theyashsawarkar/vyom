@@ -9,8 +9,11 @@ bin/vyom talks to it over D-Bus (org.gtk.Actions on dev.vayu.Vyom):
   close                          close every panel, on every workspace
   reload / quit
 
-Panels belong to the workspace they open on and take a slot there (the
-centre, a corner): places.py decides, sway.py follows sway (ADR 17).
+Panels are ordinary windows (ADR 18): each stays on the workspace it
+opened on, moves and goes to another workspace like any window, and has
+the keyboard when it's focused. Vyom only places one as it opens (centred,
+or its corner: places.py) and follows sway (sway.py) to tell tools when
+their panel's workspace is off screen.
 """
 import importlib
 import json
@@ -32,8 +35,8 @@ from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from . import VERSION, config, live, osd, sway, util  # noqa: E402
 from . import log as vlog  # noqa: E402
-from .panel import Panel, set_keycap_colours  # noqa: E402
-from .places import CENTER, Places, Settle, clear_of, edge_rect, slot_of  # noqa: E402
+from .panel import FULL_GAP, Panel, set_keycap_colours  # noqa: E402
+from .places import CENTER, clear_of, edge_rect, slot_of  # noqa: E402
 from .plugin import Hint, Plugin, Row  # noqa: E402
 
 log = logging.getLogger("vyom")
@@ -143,10 +146,8 @@ class Vyom(Gtk.Application):
         self.warm_queue = []    # kept panels still to warm up after it
         self.uses = None        # {tool: [unix times it opened]}, the last week (keeps)
         self.uses_dirty = False
-        self.places = Places()   # which workspace and slot each open panel has, who has the keys
         self.sway = None
-        self.ws_ids = {}
-        self.settling = Settle()  # Vyom's own keyboard changes: focus notices meanwhile are its own
+        self.had_keys = set()     # transient panels that have had the keyboard (panel_active)
         for name, ptype, cb in (("open", "s", self.on_open), ("dmenu", "s", self.on_dmenu),
                                 ("hide", "s", lambda _a, v: self.close_panel(v.get_string())),
                                 ("quick", None, lambda *_: self.open("kendra", [])),
@@ -164,10 +165,14 @@ class Vyom(Gtk.Application):
         self.conf = config.load()
         self.load_css()
         self.load_plugins()
-        # Panels follow sway's workspaces (ADR 17): its events, no polling.
-        if self.conf.get("vyom", {}).get("follow_workspaces", True) is not False:
-            self.sway = sway.Watch(self.on_workspaces)
-            self.sway.start()
+        # Panels are windows (ADR 18); Vyom follows sway's events (no
+        # polling) to place a panel as it maps and to tell tools when their
+        # panel's workspace leaves the screen.
+        self.sway = sway.Watch(self.on_workspaces, on_window=self.on_window, on_reload=self.window_rules)
+        if self.sway.start():
+            self.window_rules(first=True)
+        else:
+            self.sway = None
 
     def load_css(self):
         paths = [os.path.join(HERE, "style.css")]
@@ -297,8 +302,8 @@ class Vyom(Gtk.Application):
 
     def warm_next(self):
         """The next kept panel's warm-up (Panel.end_warm_up calls this), while
-        nothing is open: a panel you opened meanwhile goes first."""
-        if any(p.get_visible() for p in self.panels.values()):
+        no panel has the keyboard: a panel you're using goes first."""
+        if any(p.is_open() and p.is_active() for p in self.panels.values()):
             GLib.timeout_add(500, lambda: (self.warm_next(), False)[1])
             return False
         while getattr(self, "warm_queue", None):
@@ -374,31 +379,40 @@ class Vyom(Gtk.Application):
         return own if isinstance(own, bool) else bool(getattr(self.plugins[name], "transient", False))
 
     def open(self, name, args):
-        """A tool's key (`vyom <tool>`, a bar click): opens it on the focused
-        workspace with the keyboard; the same key again closes it (only it).
-        Covered by another panel here, it comes back as it was."""
+        """A tool's key (`vyom <tool>`, a bar click): opens its panel on the
+        focused workspace. Open and focused here, the same key closes it;
+        open here behind a window, it comes to the front; open on another
+        workspace, it comes here as it is (it's one window: it can't be in
+        two places)."""
         if name not in self.plugins:
             why = self.skipped.get(name, "not installed")
             util.notify("Vyom", f"{name}: {why}", icon="dialog-warning")
             return
         for q in self.panels.values():
             q.end_warm_up()
-        pl = self.places
         same = self.last_args.get(name) == args
-        if pl.visible(name) and pl.here(name) and same:
-            self.close_panel(name)    # the same key again closes it
-            return
-        e = pl.entries.get(name)
-        if e is not None and e.covered and pl.here(name) and (same or not args) and name in self.panels:
-            t0 = time.monotonic()
-            self.apply(pl.restore(name))
-            self.log_first_paint(self.panels[name], name, t0)
-            return
+        p = self.panels.get(name)
+        if p is not None and p.is_open():
+            ws, focused, has_keys = self.where(p)
+            log.debug("%s: open on %s (focused: %s), has the keyboard: %s", name, ws, focused, has_keys)
+            if ws is not None and focused is not None and ws != focused:
+                self.bring_here(p, focused)
+                if same or not args:
+                    return
+            elif has_keys and same:
+                self.close_panel(name)    # the same key again closes it
+                return
+            elif same or not args:
+                self.focus(p)
+                return
         self.last_args[name] = args
         self.note_use(name)
         t0 = time.monotonic()
-        self.apply(pl.open(name, self.slot(name), self.transient(name)), {name: args})
-        self.log_first_paint(self.panels[name], name, t0)
+        p = self.panel(name)
+        self.fit_beside(p)
+        p.show_panel(args)
+        self.log_first_paint(p, name, t0)
+        self.restyle()
 
     def log_first_paint(self, panel, name, t0):
         """How long from the key press reaching Vyom to the panel's first
@@ -414,218 +428,278 @@ class Vyom(Gtk.Application):
 
     def on_dmenu(self, _a, param):
         self.last_args["dmenu"] = [param.get_string()]
-        self.apply(self.places.open("dmenu", "center", transient=True), {"dmenu": [param.get_string()]})
+        for q in self.panels.values():
+            q.end_warm_up()
+        p = self.panel("dmenu")
+        self.fit_beside(p)
+        p.show_panel([param.get_string()])
+        self.restyle()
 
     def close_panel(self, name):
-        """Closes one panel (Esc, its key, the tool's close()); the keyboard
-        goes back to the panel that had it before."""
-        if name in self.places.entries:
-            self.apply(self.places.close(name))
-        elif name in self.panels:
-            self.panels[name].hide_panel()
+        """Closes one panel (Esc, its key, the tool's close())."""
+        p = self.panels.get(name)
+        if p is not None:
+            p.hide_panel()
+        self.had_keys.discard(name)
+        self.restyle()
 
     def close_all(self):
         """Every panel, on every workspace (`close` on D-Bus, a reload)."""
-        self.apply(self.places.close_all())
         for p in self.panels.values():
             p.hide_panel()
+        self.had_keys.clear()
 
-    # ------------------------------------------------- applying a placement
-    def monitor(self, output):
-        """The Gdk.Monitor of a sway output name (None: the compositor picks)."""
-        if not output:
-            return None
-        mons = Gdk.Display.get_default().get_monitors()
-        for i in range(mons.get_n_items()):
-            m = mons.get_item(i)
-            if m.get_connector() == output:
-                return m
+    # --------------------------------------------- panels as windows (ADR 18)
+    def window_rules(self, first=False):
+        """Tells sway how Vyom's windows look: floating (a fixed size floats
+        them anyway) with no border or title bar, as the panel is its own
+        glass. Sent once per sway (a marker in $XDG_RUNTIME_DIR, so a Vyom
+        restart doesn't add the rule again) and after each config reload,
+        which drops rules made at runtime."""
+        if self.sway is None or not self.sway.path:
+            return
+        mark = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp",
+                            "vyom-rules-" + os.path.basename(self.sway.path))
+        if first and os.path.exists(mark):
+            return
+        app_id = APP_ID.replace(".", "\\.")
+        rule = f'for_window [app_id="^{app_id}$"] "floating enable, border none"'
+        if sway.command(rule, self.sway.path):
+            try:
+                with open(mark, "w"):
+                    pass
+            except OSError:
+                pass
+
+    def tree(self):
+        return sway.request(sway.GET_TREE, path=self.sway.path) if self.sway is not None else None
+
+    def panel_of(self, con):
+        """The panel a sway container is (by its title, "Vyom <Tool>")."""
+        title = con.get("name")
+        for p in self.panels.values():
+            if p.con_id == con.get("id") or (title and p.get_title() == title):
+                return p
         return None
 
-    def apply(self, ch, args=None):
-        """Does what places.py decided: hides first (so the compositor
-        hands the keyboard back before the next panel takes it), shows,
-        moves, then sets who takes keys."""
-        pl = self.places
-        for name, why in ch.hide:
-            p = self.panels.get(name)
-            if p is None:
-                continue
-            if why == "closed":
-                p.hide_panel()
+    def window_of(self, p, tree):
+        """(container, workspace node) of a panel's window in a tree."""
+        for con, ws in sway.windows(tree, os.getpid()):
+            if con.get("id") == p.con_id or con.get("name") == p.get_title():
+                return con, ws
+        return None, None
+
+    def where(self, p):
+        """(the panel's workspace name, the focused workspace's, whether
+        the panel has sway's focus): (None, None, is_active) without sway,
+        where every panel counts as here."""
+        tree = self.tree()
+        if tree is None:
+            return None, None, p.is_active()
+        con, ws = self.window_of(p, tree)
+        if con is None:
+            return None, None, p.is_active()
+        return (ws or {}).get("name"), sway.focused_workspace(tree), bool(con.get("focused"))
+
+    def focus(self, p):
+        """Gives an open panel the keyboard and brings it to the front. GTK's
+        present() asks through xdg-activation, which sway may refuse without
+        a token: on sway, Vyom asks for it directly."""
+        if self.sway is not None and p.con_id is not None \
+                and sway.command(f"[con_id={p.con_id}] focus", self.sway.path):
+            return
+        p.present()
+
+    def bring_here(self, p, focused):
+        """A panel open on another workspace comes to this one, as it is."""
+        cid = p.con_id
+        if cid is None:
+            con, _ws = self.window_of(p, self.tree())
+            cid = (con or {}).get("id")
+        if cid is None:
+            self.focus(p)
+            return
+        log.debug("%s: brought from its workspace to %s", p.plugin.name, focused)
+        sway.command(f"[con_id={cid}] move container to workspace {sway.quote(focused)}; [con_id={cid}] focus",
+                     self.sway.path)
+
+    def workspace_size(self):
+        """The focused workspace's usable size (the screen less the bar)."""
+        tree = self.tree()
+        if tree is None:
+            return None
+        name = sway.focused_workspace(tree)
+        found = []
+
+        def walk(n):
+            if n.get("type") == "workspace" and n.get("name") == name:
+                found.append(n.get("rect") or {})
+                return
+            for c in n.get("nodes") or []:
+                walk(c)
+        walk(tree)
+        r = found[0] if found else {}
+        return (r.get("width", 0), r.get("height", 0)) if r else None
+
+    def on_window(self, change, con):
+        """Sway's window events for Vyom's own windows (sway.Watch)."""
+        p = self.panel_of(con)
+        if p is None:
+            return
+        if change in ("new", "title") and p.con_id != con.get("id"):
+            # Sway says "new" before it knows the title; the title comes in
+            # the same commit, before the first frame is drawn.
+            p.con_id = con.get("id")
+            self.place_new(p, con)
+        elif change == "close":
+            p.con_id = None
+        elif change == "move":
+            self.sync_parked()
+
+    def place_new(self, p, con=None, fresh=True):
+        """Where a panel goes as it maps: fullscreen (F11) a gap from the
+        workspace's corner; a tool that anchors itself (kendra: top right,
+        under the bar) at its corner; a centre panel centred (sway's own
+        place for a new floating window), or beside an anchored panel open
+        on this workspace so neither covers the other (places.clear_of).
+        Only here: after that the window is yours to move."""
+        tree = self.tree()
+        if tree is None:
+            return
+        con, ws = self.window_of(p, tree)
+        if con is None or ws is None:
+            return
+        cid = con.get("id")
+        r, wr = con.get("rect") or {}, ws.get("rect") or {}
+        size, screen = (r.get("width", 0), r.get("height", 0)), (wr.get("width", 0), wr.get("height", 0))
+        if p.full:
+            pos = (FULL_GAP, FULL_GAP)
+        elif self.slot(p.plugin.name) != CENTER or p.anchored:
+            x, y, _w, _h = edge_rect(self.slot(p.plugin.name), size, screen, p.home_margins)
+            pos = (x, y)
+        else:
+            clear = clear_of(screen, size, self.edges_beside(p, tree, ws)) if fresh else None
+            if clear is None:
+                pos = "center"
             else:
-                p.park()
-        if ch.show or ch.hide or ch.move:
-            self.arrange()     # before showing: a panel appears where it stays
-        for name, how in ch.show:
-            p = self.panel(name)
-            p.set_output(self.monitor(pl.output_of(name)))
-            if pl.focus == name and any(n != name and self.panels[n].get_visible()
-                                        for n in pl.shown() if n in self.panels):
-                p.raise_up()     # beside another panel: drawn on top of it
-            keys = "exclusive" if pl.focus == name else "none"
-            if how == "open":
-                p.show_panel((args or {}).get(name, self.last_args.get(name, [])), keys=keys)
-            else:
-                p.unpark(keys=keys)
-            self.settle_after(p)   # sway hands it the keyboard as it maps, not now
-        for name, output in ch.move:
-            p = self.panels.get(name)
-            if p is not None:
-                p.set_output(self.monitor(output))
-        if ch:
-            self.settle()
-            log.debug("places: %s, keys: %s", ch, pl.focus)
-        self.sync_keys()
+                x, y, _w = clear
+                pos = (x, y if y is not None else (screen[1] - size[1]) / 2)
+        if pos == "center":
+            sway.command(f"[con_id={cid}] move position center", self.sway.path)
+        elif pos is not None:
+            sway.command(f"[con_id={cid}] move position {int(pos[0])} {int(pos[1])}", self.sway.path)
 
-    def sync_keys(self):
-        """The panel with the keyboard takes keys exclusively (sway hands the
-        keyboard to it); the others shown take none (a click asks for it:
-        panel_pressed). The focused one is lit, the others quieter glass."""
-        pl = self.places
-        shown = [n for n in pl.shown() if n in self.panels]
-        # Others give it up first: two exclusive panels would fight for it.
-        dropped = []
-        for n in shown:
-            if n != pl.focus:
-                if self.panels[n].keys == "exclusive":
-                    dropped.append(n)
-                self.panels[n].set_keys("none")
-        if dropped and pl.focus is None:
-            GLib.timeout_add(150, self._kept_keys, dropped)
-        if pl.focus in shown:
-            self.panels[pl.focus].set_keys("exclusive")
-        for n in shown:
-            self.panels[n].set_lit(n == pl.focus, others=len(shown) > 1)
-        self.arrange()
-
-    def arrange(self):
-        """Panels shown side by side never cover each other (ADR 17): on
-        each output, a centre panel beside an edge or corner panel (kendra
-        under the bar) moves into the free area, narrower only if it must
-        (places.clear_of); back to its own place once the edge panel goes."""
-        pl = self.places
-        shown = [n for n in pl.shown() if n in self.panels or n in self.plugins]
-        by_out = {}
-        for n in shown:
-            by_out.setdefault(pl.output_of(n), []).append(n)
-        for out, names in by_out.items():
-            mon = self.monitor(out)
-            if mon is None:
-                mons = Gdk.Display.get_default().get_monitors()
-                mon = mons.get_item(0) if mons.get_n_items() else None
-            if mon is None:
+    def edges_beside(self, p, tree, ws):
+        """[(slot, (x, y, w, h))] of the anchored panels open on workspace
+        node `ws` (other than p), relative to the workspace."""
+        wr = ws.get("rect") or {}
+        edges = []
+        for other, ows in sway.windows(tree, os.getpid()):
+            q = self.panel_of(other)
+            if q is None or q is p or ows is None or ows.get("id") != ws.get("id"):
                 continue
-            g = mon.get_geometry()
-            screen = (g.width, g.height)
-            edges = []
-            for n in names:
-                slot = self.slot(n)
-                p = self.panel(n)
-                if slot != CENTER and not p.full:
-                    edges.append((slot, edge_rect(slot, p.natural_size(), screen, p.home_margins)))
-            for n in names:
-                p = self.panel(n)
-                if self.slot(n) != CENTER or p.anchored or p.full:
-                    continue
-                w = p.base_width
-                h = p.natural_size()[1]
-                p.set_clear(clear_of(screen, (w, h), edges))
-        # a parked or hidden centre panel goes back to its own place, so it
-        # never reappears where it was moved for a panel that's gone
-        for n, p in self.panels.items():
-            if n not in shown and p.clear is not None and not p.get_visible():
-                p.set_clear(None)
+            slot = self.slot(q.plugin.name)
+            if slot == CENTER or q.full:
+                continue
+            o = other.get("rect") or {}
+            edges.append((slot, (o.get("x", 0) - wr.get("x", 0), o.get("y", 0) - wr.get("y", 0),
+                                 o.get("width", 0), o.get("height", 0))))
+        return edges
 
-    def _kept_keys(self, names):
-        """Sway leaves the keyboard on a panel that lets go of it when
-        there is no window to give it to (an empty workspace): it still
-        gets every key, so it stays the panel with the keyboard (lit)."""
-        pl = self.places
-        if pl.focus is None:
-            for n in names:
-                p = self.panels.get(n)
-                if p is not None and pl.visible(n) and p.get_visible() and p.is_active():
-                    log.debug("%s: kept the keyboard (no window to take it)", n)
-                    pl.clicked(n)
-                    self.settle()
-                    self.sync_keys()
-                    break
-        return False
+    def fit_beside(self, p):
+        """Before a centre panel opens: its width, narrower only when an
+        anchored panel open on this workspace leaves too little room beside
+        it (places.clear_of, never below 640 px); place_new then puts it in
+        that room."""
+        if self.slot(p.plugin.name) != CENTER or p.anchored or p.full:
+            return
+        tree = self.tree()
+        width = p.base_width
+        if tree is not None:
+            name = sway.focused_workspace(tree)
+            ws = []
 
-    def settle(self, seconds=None):
-        self.settling.now(time.monotonic(), seconds)
+            def walk(n):
+                if n.get("type") == "workspace" and n.get("name") == name:
+                    ws.append(n)
+                    return
+                for c in n.get("nodes") or []:
+                    walk(c)
+            walk(tree)
+            if ws:
+                wr = ws[0].get("rect") or {}
+                screen = (wr.get("width", 0), wr.get("height", 0))
+                clear = clear_of(screen, (p.base_width, p.natural_size()[1]), self.edges_beside(p, tree, ws[0]))
+                if clear is not None:
+                    width = clear[2]
+        p.set_width(width)
 
-    def settle_after(self, panel):
-        """panel's change (shown, a keyboard mode, a layer) reaches sway
-        with its next frame, and sway's keyboard handover with it: focus
-        notices are Vyom's own until a moment after that frame (a slow
-        first frame on a busy machine came 300 ms and more after the key,
-        its handover blip read as a click on a window: the panel just
-        opened lost the keyboard)."""
-        name = panel.plugin.name
-        self.settling.hold(name, time.monotonic())
-        clock = panel.get_frame_clock() if panel.get_visible() else None
-        if clock is None:
-            return   # nothing to paint yet: the hold runs out after Settle.HOLD
+    def fullscreen_moved(self, p):
+        """F11 changed the panel's size: once its new size reached sway,
+        it goes to its place (place_new)."""
+        clock = p.get_frame_clock()
+        if clock is None or self.sway is None:
+            return
 
         def painted(c, *_):
             c.disconnect(hid)
-            self.settling.painted(name, time.monotonic())
+            GLib.timeout_add(40, lambda: (self.place_new(p, fresh=False), False)[1])
         hid = clock.connect("after-paint", painted)
-        panel.queue_draw()   # a frame comes even when nothing on it changed
+        p.queue_draw()
 
-    def panel_pressed(self, panel):
-        """A click or tap on a panel that shows: it takes the keyboard."""
-        name = panel.plugin.name
-        log.debug("%s: pressed", name)
-        if self.places.visible(name) and self.places.focus != name:
-            self.apply(self.places.clicked(name))
-            self.settle()
-            self.sync_keys()
-            panel.raise_up()     # clicked: on top, like a window
+    def sync_parked(self):
+        """Tells tools whose panel's workspace left the screen (parked())
+        or came back (unparked()); the windows themselves stay put."""
+        open_ = [p for p in self.panels.values() if p.is_open()]
+        if not open_ or self.sway is None:
+            return
+        tree = self.tree()
+        if tree is None:
+            return
+        on_screen = set((self.sway.last or (None, {}, {}))[1].values())
+        for p in open_:
+            con, ws = self.window_of(p, tree)
+            if con is None:
+                continue
+            if ws is None or ws.get("name") not in on_screen:
+                p.park()
+            else:
+                p.unpark()
+
+    def restyle(self):
+        """The panel with the keyboard is the lit glass (a step brighter
+        while other panels are open), the others quieter glass."""
+        open_ = [p for p in self.panels.values() if p.is_open()]
+        for p in open_:
+            p.set_lit(p.is_active(), others=len(open_) > 1)
 
     def panel_active(self, panel):
-        """The panel with the keyboard lost it. A click on a window
-        makes sway take the keyboard away from it and give it straight
-        back (the panel takes keys exclusively): that blip, or a loss that
-        lasts, means a window has it now: the panel lets go."""
+        """A panel got or lost the keyboard. A transient one (`vyom dmenu`'s
+        picker: a script waits for it) closes, answering nothing, when it
+        loses it: it never lingers behind a window or on a workspace left."""
         name = panel.plugin.name
-        if self.places.focus != name or panel.is_active() or not self.settling.quiet(time.monotonic()):
+        log.debug("%s: %s the keyboard", name, "has" if panel.is_active() else "lost")
+        self.restyle()
+        if not self.transient(name) or not panel.is_open():
             return
-        GLib.timeout_add(40, self._lost_check, name)
-
-    def _lost_check(self, name):
-        pl = self.places
-        if pl.focus != name or not self.settling.quiet(time.monotonic()) or name not in self.panels:
-            return False
-        p = self.panels[name]
-        if not p.get_visible():
-            return False
-        if any(q.is_active() for n, q in self.panels.items() if n != name and q.get_visible()):
-            return False     # another panel has it: its click is handled there
-        log.debug("%s: a window took the keyboard", name)
-        self.apply(pl.window_took_keyboard(time.monotonic()))
-        return False
+        if panel.is_active():
+            self.had_keys.add(name)
+        elif name in self.had_keys:
+            def check():
+                if panel.is_open() and not panel.is_active():
+                    log.debug("%s: lost the keyboard: closed", name)
+                    self.close_panel(name)
+                return False
+            GLib.timeout_add(80, check)
 
     def on_workspaces(self, focused, visible, ids):
         """Sway's workspaces changed (sway.Watch)."""
-        for i, name in ids.items():
-            old = self.ws_ids.get(i)
-            if old is not None and old != name:
-                self.places.renamed(old, name)
-        self.ws_ids = ids
         log.debug("sway: workspace %s, on screen %s", focused, visible)
-        ch = self.places.workspaces(focused, visible, time.monotonic())
-        self.apply(ch)
+        self.sync_parked()
 
     def on_reload(self, *_):
         """Re-reads config.toml and the CSS; panels rebuild."""
         self.close_all()
-        self.places = Places()
-        if self.sway is not None and self.sway.sock is not None:
-            self.sway.asked = False
-            self.sway._ask()
         for p in self.panels.values():
             p.release_card()   # a plugin's cached card must outlive its panel
             p.destroy()
